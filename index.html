@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>簽名球收藏標籤產生器</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap brand"><span aria-hidden="true" class="ball">⚾</span><span>簽名球收藏</span></div>
+  </header>
+  <main class="wrap">
+    <h1>簽名球收藏標籤產生器</h1>
+    <div class="workspace">
+      <section class="editor" aria-labelledby="edit-heading">
+        <h2 id="edit-heading">編輯標籤</h2>
+        <p class="hint">三個欄位皆可留白。全部留白時，可列印後手寫。</p>
+        <label for="name">姓名</label>
+        <input id="name" maxlength="24" placeholder="例：陳傑憲">
+        <label for="team">隊伍</label>
+        <input id="team" maxlength="24" placeholder="例：統一 7-ELEVEn 獅">
+        <label for="source">來源</label>
+        <input id="source" maxlength="32" placeholder="例：球場簽名會">
+        <fieldset><legend>版型</legend>
+          <div class="themes">
+            <label class="option"><input type="radio" name="theme" value="black" checked><span><i class="black"></i><b data-theme="black">黑金</b></span></label>
+            <label class="option"><input type="radio" name="theme" value="pink"><span><i class="pink"></i><b data-theme="pink">粉金</b></span></label>
+            <label class="option"><input type="radio" name="theme" value="white"><span><i class="white"></i><b data-theme="white">白金</b></span></label>
+          </div>
+        </fieldset>
+      </section>
+      <section class="output" aria-labelledby="preview-heading">
+        <div class="output-header"><h2 id="preview-heading">即時預覽</h2><span>75 × 18 mm</span></div>
+        <div id="preview" class="preview"></div>
+        <div class="exports">
+          <button type="button" data-export="pdf">下載 PDF</button>
+          <button type="button" data-export="png">下載 PNG</button>
+          <button type="button" data-export="svg">下載 SVG</button>
+        </div>
+        <p class="hint">一般 A4 印表機可使用 PDF。列印時選擇「實際大小」或 100％，並關閉符合頁面。</p>
+        <p id="status" role="status"></p>
+      </section>
+    </div>
+    <details><summary>版本紀錄</summary><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
+  </main>
+</body>
+</html>
