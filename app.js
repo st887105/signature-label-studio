@@ -1,50 +1,127 @@
-import { GAS_URL } from './config.js?v=1.1.0';
-import { makePdf, makePng } from './exports.js?v=1.1.0';
-import { makeLabel } from './label.js?v=1.1.0';
+import { GAS_URL } from './config.js?v=1.2.0';
+import { makePdf, makePng } from './exports.js?v=1.2.0';
+import { makeLabel } from './label.js?v=1.2.0';
+import { teams, brands } from './catalog.js?v=1.2.0';
 
 const fields = ['name', 'team', 'source'].map(id => document.getElementById(id));
 const preview = document.getElementById('preview');
 const status = document.getElementById('status');
 const palette = document.querySelector('.themes');
-const logoInput = document.getElementById('logo');
-let logo = '';
-let logoSelection = 0;
+const [nameField, teamField, sourceField] = fields;
+const teamImages = setupImageChoice('team', 'logo', teams, teamField);
+const brandImages = setupImageChoice('brand', 'brand-logo', brands, sourceField, '一日店長');
+let pendingImages = 0;
 
 function design() {
-  const [name, team, source] = fields.map(field => field.value.trim());
-  return makeLabel({ name, team, source, logo, theme: palette.querySelector(':checked').value });
+  return makeLabel({
+    name: nameField.value.trim(),
+    team: teamField.value.trim(),
+    source: sourceField.value.trim(),
+    logo: teamImages.image(),
+    brandLogo: brandImages.image(),
+    theme: palette.querySelector(':checked').value
+  });
 }
 
-async function loadLogo() {
-  const selection = ++logoSelection;
-  const file = logoInput.files[0];
-  logo = '';
-  status.textContent = '';
-  render();
-  if (!file) return;
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3_000_000) {
-    logoInput.value = '';
-    status.textContent = '請使用 3 MB 以下的 PNG、JPG 或 WebP。';
-    return;
-  }
-  try {
-    const bitmap = await createImageBitmap(file);
-    try {
-      if (selection !== logoSelection) return;
-      const ratio = Math.min(1, 600 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
-      canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      logo = canvas.toDataURL('image/png');
-      render();
-    } finally {
-      bitmap.close();
+function setupImageChoice(key, inputId, catalog, field, defaultText) {
+  const menu = document.getElementById(`${key}-preset`);
+  const input = document.getElementById(inputId);
+  const link = document.getElementById(`${key}-link`);
+  const groups = new Map();
+  const entries = new Map();
+  let presetImage = '';
+  let customImage = '';
+  let presetRequest = 0;
+  let uploadRequest = 0;
+  let lastDefault = '';
+
+  for (const item of catalog) {
+    if (!groups.has(item.group)) {
+      const group = document.createElement('optgroup');
+      group.label = item.group;
+      groups.set(item.group, group);
+      menu.append(group);
     }
-  } catch {
-    if (selection !== logoSelection) return;
-    logoInput.value = '';
-    status.textContent = '無法開啟隊徽圖片。';
+    const option = new Option(item.label, item.id);
+    groups.get(item.group).append(option);
+    entries.set(item.id, item);
+  }
+
+  menu.addEventListener('change', async () => {
+    const request = ++presetRequest;
+    const entry = entries.get(menu.value);
+    link.hidden = !entry;
+    if (entry) link.href = entry.source;
+    presetImage = '';
+    const nextDefault = entry ? (defaultText ?? entry.text ?? entry.label) : '';
+    if (!field.value.trim() || field.value === lastDefault) field.value = nextDefault;
+    lastDefault = nextDefault;
+    status.textContent = '';
+    render();
+    if (!entry) return;
+    pendingImages++;
+    try {
+      const response = await fetch(`assets/${entry.id}.webp`, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error('Image unavailable');
+      const data = await imageData(await response.blob());
+      if (request !== presetRequest) return;
+      presetImage = data;
+      render();
+    } catch {
+      if (request === presetRequest) status.textContent = '無法載入圖庫圖片，請重選或上傳圖檔。';
+    } finally {
+      pendingImages--;
+    }
+  });
+
+  input.addEventListener('change', async () => {
+    const request = ++uploadRequest;
+    const file = input.files[0];
+    customImage = '';
+    status.textContent = '';
+    render();
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3_000_000) {
+      input.value = '';
+      status.textContent = '請使用 3 MB 以下的 PNG、JPG 或 WebP。';
+      return;
+    }
+    pendingImages++;
+    try {
+      const data = await imageData(file);
+      if (request !== uploadRequest) return;
+      customImage = data;
+      render();
+    } catch {
+      if (request !== uploadRequest) return;
+      input.value = '';
+      status.textContent = '無法開啟這張圖片。';
+    } finally {
+      pendingImages--;
+    }
+  });
+
+  return {
+    image: () => customImage || presetImage,
+    clear() {
+      uploadRequest++;
+      input.value = '';
+      customImage = '';
+    }
+  };
+}
+
+async function imageData(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const ratio = Math.min(1, 600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+    canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  } finally {
+    bitmap.close();
   }
 }
 
@@ -100,6 +177,10 @@ function download(blob, type) {
 async function exportLabel(event) {
   const button = event.currentTarget;
   const type = button.dataset.export;
+  if (pendingImages) {
+    status.textContent = '圖片載入中，請稍候再下載。';
+    return;
+  }
   button.disabled = true;
   status.textContent = '';
   try {
@@ -123,7 +204,12 @@ async function exportLabel(event) {
 
 fields.forEach(field => field.addEventListener('input', render));
 palette.addEventListener('change', render);
-logoInput.addEventListener('change', loadLogo);
+document.getElementById('clear-images').addEventListener('click', () => {
+  teamImages.clear();
+  brandImages.clear();
+  status.textContent = '';
+  render();
+});
 document.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', exportLabel));
 render();
 void loadThemes();

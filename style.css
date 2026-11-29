@@ -16,7 +16,7 @@ h2 { margin: 0; font-size: 18px; }
 .editor, .output { background: #fffdf8; border: 1px solid #e4dac8; border-radius: 14px; padding: clamp(16px, 3vw, 28px); }
 .hint { color: #675b4b; font-size: 13px; line-height: 1.65; margin: 10px 0 16px; }
 .editor > label, legend { display: block; margin: 15px 0 6px; font-size: 14px; font-weight: 650; }
-input:not([type=radio]) { width: 100%; padding: 10px 12px; border: 1px solid #c9bba5; border-radius: 6px; background: white; font: inherit; color: inherit; }
+input:not([type=radio]), select { width: 100%; padding: 10px 12px; border: 1px solid #c9bba5; border-radius: 6px; background: white; font: inherit; color: inherit; }
 input::placeholder { color: #776b59; }
 fieldset { border: 0; margin: 17px 0 0; padding: 0; }
 legend { margin-top: 0; padding: 0; }
@@ -44,3 +44,8 @@ details { font-size: 13px; color: #675b4b; margin: 22px 0 30px; }
 summary { cursor: pointer; width: fit-content; }
 @media (max-width: 760px) { .workspace { grid-template-columns: 1fr; gap: 12px; } h1 { margin-top: 25px; } }
 @media (max-width: 360px) { .wrap { width: calc(100% - 24px); } }
+
+.uploads { margin: 16px 0 0; border: 1px solid #e4dac8; border-radius: 7px; padding: 10px; }
+.uploads label { display: block; margin: 11px 0 5px; }
+.uploads input { font-size: 12px; padding: 7px; }
+.hint a { color: #745425; margin-right: 9px; }

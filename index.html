@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
-  <link rel="stylesheet" href="style.css?v=1.1.0">
-  <script type="module" src="app.js?v=1.1.0"></script>
+  <link rel="stylesheet" href="style.css?v=1.2.0">
+  <script type="module" src="app.js?v=1.2.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -19,12 +19,24 @@
         <p class="hint">三個欄位皆可留白。全部留白時，可列印後手寫。</p>
         <label for="name">姓名</label>
         <input id="name" maxlength="24" placeholder="例：陳傑憲">
-        <label for="team">隊伍</label>
+        <label for="team-preset">隊徽圖庫</label>
+        <select id="team-preset"><option value="">不使用預設隊徽</option></select>
+        <label for="team">隊伍／應援團名</label>
         <input id="team" maxlength="24" placeholder="例：統一 7-ELEVEn 獅">
+        <label for="brand-preset">商家圖示</label>
+        <select id="brand-preset"><option value="">不使用預設商家圖示</option></select>
         <label for="source">來源／活動</label>
         <input id="source" maxlength="32" placeholder="例：2026 關懷盃">
-        <label for="logo">隊徽圖片（選填）</label>
-        <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
+        <details class="uploads">
+          <summary>上傳自己的圖檔</summary>
+          <label for="logo">隊徽圖片（中間）</label>
+          <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
+          <label for="brand-logo">商家／活動圖片（左側）</label>
+          <input id="brand-logo" type="file" accept="image/png,image/jpeg,image/webp">
+          <p class="hint">每張 3 MB 以下，可用 PNG、JPG 或 WebP。上傳後會優先使用自訂圖檔，圖片只在這個瀏覽器處理。</p>
+          <button type="button" id="clear-images">清除自訂圖檔</button>
+        </details>
+        <p class="hint"><a id="team-link" target="_blank" rel="noopener noreferrer" hidden>隊徽來源</a> <a id="brand-link" target="_blank" rel="noopener noreferrer" hidden>商家圖示來源</a></p>
         <fieldset><legend>版型</legend>
           <div class="themes">
             <label class="option"><input type="radio" name="theme" value="black" checked><span><i class="black"></i><b data-theme="black">黑金</b></span></label>
@@ -45,7 +57,7 @@
         <p id="status" role="status"></p>
       </section>
     </div>
-    <details><summary>版本紀錄</summary><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
+    <details><summary>版本紀錄</summary><p>v1.2.0 · 2026 年 11 月 29 日 · 中職現役與歷史隊徽、商家圖示及雙區自訂圖檔。</p><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
   </main>
 </body>
 </html>
