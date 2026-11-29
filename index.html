@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=1.1.0">
+  <script type="module" src="app.js?v=1.1.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -21,8 +21,10 @@
         <input id="name" maxlength="24" placeholder="例：陳傑憲">
         <label for="team">隊伍</label>
         <input id="team" maxlength="24" placeholder="例：統一 7-ELEVEn 獅">
-        <label for="source">來源</label>
-        <input id="source" maxlength="32" placeholder="例：球場簽名會">
+        <label for="source">來源／活動</label>
+        <input id="source" maxlength="32" placeholder="例：2026 關懷盃">
+        <label for="logo">隊徽圖片（選填）</label>
+        <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
         <fieldset><legend>版型</legend>
           <div class="themes">
             <label class="option"><input type="radio" name="theme" value="black" checked><span><i class="black"></i><b data-theme="black">黑金</b></span></label>
@@ -43,7 +45,7 @@
         <p id="status" role="status"></p>
       </section>
     </div>
-    <details><summary>版本紀錄</summary><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
+    <details><summary>版本紀錄</summary><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
   </main>
 </body>
 </html>

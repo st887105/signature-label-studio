@@ -42,7 +42,14 @@ export async function makePng(canvas) {
 }
 
 export async function makePdf(canvas) {
-  const jpeg = new Uint8Array(await (await encodeCanvas(canvas, 'image/jpeg', 0.98)).arrayBuffer());
+  const paper = document.createElement('canvas');
+  paper.width = canvas.width;
+  paper.height = canvas.height;
+  const context = paper.getContext('2d');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, paper.width, paper.height);
+  context.drawImage(canvas, 0, 0);
+  const jpeg = new Uint8Array(await (await encodeCanvas(paper, 'image/jpeg', 0.98)).arrayBuffer());
   const pt = mm => Number((mm * 72 / 25.4).toFixed(5));
   const content = `q\n${pt(75)} 0 0 ${pt(18)} ${pt(67.5)} ${pt(259)} cm\n/Label Do\nQ\n`;
   const objects = [
