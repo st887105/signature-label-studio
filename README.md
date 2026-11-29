@@ -17,4 +17,6 @@
 
 ## 版本紀錄
 
+- v1.0.1（2026-11-29）接上正式 Apps Script 端點，讀取 Google Sheets 的版型顯示名稱。
+
 - v1.0.0（2026-11-29）初版提供三種版型、選填欄位、PNG／SVG／A4 PDF 與 Google Sheets 版型名稱。
