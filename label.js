@@ -62,7 +62,7 @@ function renderSource(section, colors, theme) {
     return (year ? textLine(year, center, value ? 5.4 : 8.9, width - 3.5, 3.6, colors.ink, { italic: true }) : '')
       + (value ? textLine(value, center, year ? 11.1 : 8.9, width - 3.6, 4.65, colors.ink) : '');
   }
-  const badgeWidth = Math.min(20.4, width - 2.6);
+  const badgeWidth = Math.min(20.4, width - 2.15);
   const x = center - badgeWidth / 2;
   const hasCopy = value || year;
   const badgeY = hasCopy ? 2.05 : 4.3;
@@ -91,7 +91,7 @@ function renderTeam(section, colors, theme) {
   const center = start + width / 2;
   const lines = [value, cheer].filter(Boolean);
   const count = lines.length;
-  const boxWidth = Math.min(16.7, width - 1.05);
+  const boxWidth = Math.min(theme === 'pink' ? 17.1 : 16.7, width - 1.05);
   const boxHeight = count === 2 ? 11.25 : count === 1 ? 12.15 : 14.65;
   const y = count ? 1.5 : (18 - boxHeight) / 2;
   const badge = logo ? `<image class="team-badge" href="${logo}" x="${center - boxWidth / 2}" y="${y}" width="${boxWidth}" height="${boxHeight}" preserveAspectRatio="xMidYMid meet"/>` : '';
@@ -109,8 +109,8 @@ function renderSection(section, colors, theme) {
   if (type === 'source') return renderSource(section, colors, theme);
   if (type === 'team') return renderTeam(section, colors, theme);
   const latin = /^[\x20-\x7e]+$/u.test(value);
-  const available = width - (theme === 'pink' ? 4.75 : 3.9);
-  return textLine(value, start + width / 2, 8.95, available, latin ? 10.65 : 10.3, colors.name, {
+  const available = width - (theme === 'pink' ? 3.15 : 3.9);
+  return textLine(value, start + width / 2, 8.95, available, theme === 'pink' ? (latin ? 12.0 : 12.6) : (latin ? 10.65 : 10.3), colors.name, {
     outline: theme === 'pink' ? '#d50651' : colors.outline,
     italic: latin,
     stroke: latin ? .72 : .24,
@@ -122,6 +122,13 @@ function renderSection(section, colors, theme) {
 export function makeLabel(data) {
   const colors = themes[data.theme];
   const layout = sections(data);
+  // The reference STANCAVE plaques reserve a narrow logo column and
+  // nearly half of the 75 mm plate for a bold, consistent name treatment.
+  if (data.theme === 'pink' && layout.length === 3 && layout[0].type === 'source' && layout[1].type === 'team' && layout[2].type === 'name') {
+    const widths = [22.1, 13.4, 32.1];
+    let left = 3.7;
+    layout.forEach((part, index) => { part.start = left; part.width = widths[index]; left += widths[index]; });
+  }
   const rules = layout.slice(1).map(({ start }) =>
     `<path d="M${start + .75} 2.95l-1.3 12.1" fill="none" stroke="${colors.divider}" stroke-width=".23"/>`).join('');
   const name = layout.find(section => section.type === 'name');
@@ -132,7 +139,7 @@ export function makeLabel(data) {
     ? `<path d="${frame}" fill="url(#pink-checks)"/>
 <path d="M1 15.5Q10 18 22 16M50 16.6Q62 19 74 11" fill="none" stroke="#fff6f8" stroke-width=".43" opacity=".54" clip-path="url(#plaque-clip)"/>`
     : '';
-  const heart = data.theme === 'pink' && data.brandLogo && name
+  const heart = data.theme === 'pink' && name
     ? '<path d="M71.3 12.1c1-1 2.05-.05.78 1.2l-1.26 1.22-.72-1.48c-.61-1.29.66-1.78 1.2-.94Z" fill="none" stroke="#fff8ed" stroke-width=".3"/>'
     : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="75mm" height="18mm" viewBox="0 0 75 18" role="img" aria-label="簽名球收藏標籤預覽" xml:lang="zh-Hant-TW">
