@@ -1,13 +1,13 @@
-import { GAS_URL } from './config.js?v=1.2.0';
-import { makePdf, makePng } from './exports.js?v=1.2.0';
-import { makeLabel } from './label.js?v=1.2.0';
-import { teams, brands } from './catalog.js?v=1.2.0';
+import { GAS_URL } from './config.js?v=1.3.0';
+import { makePdf, makePng } from './exports.js?v=1.3.0';
+import { makeLabel } from './label.js?v=1.3.0';
+import { teams, brands } from './catalog.js?v=1.3.0';
 
-const fields = ['name', 'team', 'source'].map(id => document.getElementById(id));
+const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
 const preview = document.getElementById('preview');
 const status = document.getElementById('status');
 const palette = document.querySelector('.themes');
-const [nameField, teamField, sourceField] = fields;
+const [nameField, teamField, sourceField, cheerField, yearField] = fields;
 const teamImages = setupImageChoice('team', 'logo', teams, teamField);
 const brandImages = setupImageChoice('brand', 'brand-logo', brands, sourceField, '一日店長');
 let pendingImages = 0;
@@ -17,8 +17,11 @@ function design() {
     name: nameField.value.trim(),
     team: teamField.value.trim(),
     source: sourceField.value.trim(),
+    cheer: cheerField.value.trim(),
+    year: yearField.value.trim(),
     logo: teamImages.image(),
     brandLogo: brandImages.image(),
+    brandId: brandImages.presetId(),
     theme: palette.querySelector(':checked').value
   });
 }
@@ -103,6 +106,7 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
 
   return {
     image: () => customImage || presetImage,
+    presetId: () => !customImage && presetImage ? menu.value : '',
     clear() {
       uploadRequest++;
       input.value = '';

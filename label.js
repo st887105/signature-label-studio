@@ -13,6 +13,7 @@ const themes = {
   }
 };
 const font = 'Noto Sans CJK TC, PingFang TC, Microsoft JhengHei, sans-serif';
+const latinNameFont = 'Arial Rounded MT Bold, Arial Black, Arial, sans-serif';
 const measure = document.createElement('canvas').getContext('2d');
 const frame = 'M5.1.48h64.8c1.35 0 1.45 1.6 2.65 2.12l1.16.51c.62.28.81.65.81 1.32v9.14c0 .67-.19 1.04-.81 1.32l-1.16.51c-1.2.52-1.3 2.12-2.65 2.12H5.1c-1.35 0-1.45-1.6-2.65-2.12l-1.16-.51c-.62-.28-.81-.65-.81-1.32V4.43c0-.67.19-1.04.81-1.32l1.16-.51C3.65 2.08 3.75.48 5.1.48Z';
 
@@ -22,20 +23,28 @@ function escapeXml(value) {
     .replace(/[\u0000-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"']/g, char => entities[char]);
 }
 
-function textLine(value, x, y, available, size, fill, outline = 'none', italic = false) {
+function textLine(value, x, y, available, size, fill, { outline = 'none', stroke = .6, italic = false, family = font, name = false } = {}) {
   const slant = italic ? 'italic' : 'normal';
-  measure.font = `${slant} 900 ${size * 10}px ${font}`;
+  measure.font = `${slant} 900 ${size * 10}px ${family}`;
   const width = measure.measureText(value).width / 10;
   const fitted = (size * Math.min(1, available / Math.max(width, 1))).toFixed(2);
-  return `<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle" font-size="${fitted}" font-style="${slant}" font-weight="900" fill="${fill}" stroke="${outline}" stroke-width=".6" stroke-linejoin="round" paint-order="stroke">${escapeXml(value)}</text>`;
+  const glyph = `x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle" font-size="${fitted}" font-style="${slant}" font-weight="900" font-family="${family}"`;
+  if (name) {
+    const outer = outline === '#ffffff' ? '' : `<use href="#name-glyph" fill="${fill}" stroke="#fff9ef" stroke-width="2.35"/><use href="#name-glyph" fill="${fill}" stroke="${outline}" stroke-width="1.73"/>`;
+    return `<defs><text id="name-glyph" class="name-glyph" ${glyph}>${escapeXml(value)}</text></defs><g stroke-linejoin="round">${outer}<use href="#name-glyph" fill="${fill}" stroke="${fill}" stroke-width="${stroke}"/></g>`;
+  }
+  return `<text ${glyph} fill="${fill}" stroke="${outline}" stroke-width="${stroke}" stroke-linejoin="round" paint-order="stroke">${escapeXml(value)}</text>`;
 }
 
-function sections({ name, team, source, logo, brandLogo }) {
+function sections({ name, team, source, logo, brandLogo, cheer, year, brandId }) {
+  const dated = /^(\d{4})(?=\s|[^\d])\s*(.+)$/u.exec(source);
+  const eventYear = year || dated?.[1] || '';
+  const eventTitle = dated?.[2] || source;
   const visible = [
-    { type: 'source', value: source, weight: 1.05, logo: brandLogo },
-    { type: 'team', value: team, weight: 1, logo },
-    { type: 'name', value: name, weight: 1.42 }
-  ].filter(item => item.value || item.logo);
+    { type: 'source', value: eventTitle, year: eventYear, weight: 1.18, logo: brandLogo, brandId },
+    { type: 'team', value: team, cheer, weight: .95, logo },
+    { type: 'name', value: name, weight: 1.55 }
+  ].filter(item => item.value || item.logo || item.year || item.cheer);
   const total = visible.reduce((sum, item) => sum + item.weight, 0);
   let start = 3.7;
   return visible.map(item => {
@@ -46,58 +55,91 @@ function sections({ name, team, source, logo, brandLogo }) {
   });
 }
 
-function renderSection(section, colors) {
-  const { type, value, start, width, logo } = section;
+function renderSource(section, colors, theme) {
+  const { value, start, width, logo, year, brandId } = section;
   const center = start + width / 2;
-  if (type === 'name') {
-    return textLine(value, center, 8.8, width - 3.4, 7.75, colors.name, colors.outline, true);
+  if (!logo) {
+    return (year ? textLine(year, center, value ? 5.4 : 8.9, width - 3.5, 3.6, colors.ink, { italic: true }) : '')
+      + (value ? textLine(value, center, year ? 11.1 : 8.9, width - 3.6, 4.65, colors.ink) : '');
   }
-  if (type === 'source') {
-    const dated = /^(\d{4})\s+(.+)$/u.exec(value) ?? /^(\d{4})([^\d\s].+)$/u.exec(value);
-    if (logo) {
-      const badgeWidth = Math.min(18.5, width - 4.4);
-      const badgeX = center - badgeWidth / 2;
-      const badgeY = value ? 2.15 : 4.3;
-      const badgeHeight = value ? 5.25 : 9.4;
-      const badge = `<image class="brand-badge" href="${logo}" x="${badgeX}" y="${badgeY}" width="${badgeWidth}" height="${badgeHeight}" preserveAspectRatio="xMidYMid meet"/>`;
-      if (!value) return badge;
-      const ribbon = `<rect x="${badgeX}" y="8.15" width="${badgeWidth}" height="3.85" rx=".85" fill="${colors.outline === '#ffffff' ? '#f1e5cf' : colors.outline}"/>`;
-      const ink = colors.outline === '#ffffff' ? colors.ink : '#fff9ed';
-      return badge + ribbon
-        + textLine(dated ? dated[2] : value, center, 10.05, badgeWidth - 1.55, 2.85, ink)
-        + (dated ? textLine(dated[1], center, 13.8, badgeWidth, 2.65, colors.ink, 'none', true) : '');
-    }
-    return dated
-      ? textLine(dated[1], center, 5.8, width - 3.6, 3.5, colors.ink, 'none', true)
-        + textLine(dated[2], center, 11, width - 3.6, 4.45, colors.ink)
-      : textLine(value, center, 8.9, width - 3.6, 4.65, colors.ink);
-  }
-  if (!logo) return textLine(value, center, 8.9, width - 3.5, 5.12, colors.ink, 'none', true);
-  const size = value ? 9.65 : 11.65;
-  const x = center - size / 2;
-  const y = value ? 2.05 : (18 - size) / 2;
-  const badge = `<image class="team-badge" href="${logo}" x="${x}" y="${y}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet"/>`;
-  return badge + (value ? textLine(value, center, 13.7, width - 3.25, 3.05, colors.ink, 'none', true) : '');
+  const badgeWidth = Math.min(20.4, width - 2.6);
+  const x = center - badgeWidth / 2;
+  const hasCopy = value || year;
+  const badgeY = hasCopy ? 2.05 : 4.3;
+  const badgeHeight = hasCopy ? 4.75 : 9.4;
+  const reverse = brandId === 'stancave' && theme === 'pink' && hasCopy;
+  const capsule = reverse
+    ? `<rect x="${x}" y="${badgeY}" width="${badgeWidth}" height="${badgeHeight}" rx="2.2" fill="#201223" stroke="#fff6e8" stroke-width=".35"/>`
+    : '';
+  const logoEffect = reverse ? ' filter="url(#reverse-wordmark)"' : '';
+  const badge = `<image class="brand-badge" href="${logo}" x="${x + (reverse ? .65 : 0)}" y="${badgeY + (reverse ? .45 : 0)}" width="${badgeWidth - (reverse ? 1.3 : 0)}" height="${badgeHeight - (reverse ? .9 : 0)}" preserveAspectRatio="xMidYMid meet"${logoEffect}/>`;
+  const ribbon = value ? `<path d="M${x + .55} 8.2q${(badgeWidth - 1.1) / 2} -1.9 ${badgeWidth - 1.1} 0l-.62 1.85.62 1.93q${-(badgeWidth - 1.1) / 2} -1.68 ${-(badgeWidth - 1.1)} 0l.62-1.93Z" fill="${theme === 'pink' ? '#a02465' : theme === 'white' ? '#f1e5cf' : colors.outline}" stroke="#fbd379" stroke-width=".35"/>` : '';
+  const ink = theme === 'white' ? colors.ink : '#fff9ed';
+  const stars = value && theme === 'pink'
+    ? `<g fill="#fff0ac"><path id="ribbon-star" d="M0-.85l.25.55.6.06-.45.4.12.6L0 .44l-.52.32.12-.6-.45-.4.6-.06Z" transform="translate(${x + 2.6} 9.42)"/><use href="#ribbon-star" transform="translate(${badgeWidth - 5.2} 0)"/></g>`
+    : '';
+  const laurels = year && theme === 'pink'
+    ? `<g fill="#fbc454" stroke="#a95d1b" stroke-width=".12"><path id="year-laurel" transform="translate(${x + 3.1} 14.5)" d="M.8.55Q-1.9.55-2.45-2.1l.38-.1Q-1.66-.26.8.33ZM-1.63-.3q-1.27.15-1.66-.9 1.07-.2 1.66.9Zm-.6-1.03q-1.17-.22-1.3-1.3 1.13.09 1.3 1.3ZM-.6.32Q-1.93.4-2.57-.26-1.38-.52-.6.32Z"/><use href="#year-laurel" transform="translate(${center * 2} 0) scale(-1 1)"/></g>`
+    : '';
+  return capsule + badge + ribbon + stars + laurels
+    + (value ? textLine(value, center, 9.45, badgeWidth - (stars ? 6.8 : 2), 2.9, ink, { outline: ink, stroke: .12 }) : '')
+    + (year ? textLine(year, center, value ? 13.6 : 11.1, badgeWidth - 1, 3.45, colors.ink, { outline: colors.ink, stroke: .12, italic: true }) : '');
+}
+
+function renderTeam(section, colors, theme) {
+  const { value, cheer, start, width, logo } = section;
+  const center = start + width / 2;
+  const lines = [value, cheer].filter(Boolean);
+  const count = lines.length;
+  const boxWidth = Math.min(16.7, width - 1.05);
+  const boxHeight = count === 2 ? 11.25 : count === 1 ? 12.15 : 14.65;
+  const y = count ? 1.5 : (18 - boxHeight) / 2;
+  const badge = logo ? `<image class="team-badge" href="${logo}" x="${center - boxWidth / 2}" y="${y}" width="${boxWidth}" height="${boxHeight}" preserveAspectRatio="xMidYMid meet"/>` : '';
+  const outline = theme === 'pink' ? '#fff9ec' : 'none';
+  const text = lines.map((line, i) => {
+    const baseline = logo ? (count === 2 ? 13.12 + i * 2.25 : 14.65) : (count === 2 ? 6.1 + i * 5.6 : 8.9);
+    const size = logo ? (count === 2 && i === 1 ? 2.38 : 3.34) : (i === 0 ? 5.2 : 4.2);
+    return textLine(line, center, baseline, width - 1.6, size, colors.ink, { outline, stroke: .46, italic: i === 1 });
+  }).join('');
+  return badge + text;
+}
+
+function renderSection(section, colors, theme) {
+  const { type, value, start, width } = section;
+  if (type === 'source') return renderSource(section, colors, theme);
+  if (type === 'team') return renderTeam(section, colors, theme);
+  const latin = /^[\x20-\x7e]+$/u.test(value);
+  const available = width - (theme === 'pink' ? 4.75 : 3.9);
+  return textLine(value, start + width / 2, 8.95, available, latin ? 10.65 : 10.3, colors.name, {
+    outline: theme === 'pink' ? '#d50651' : colors.outline,
+    italic: latin,
+    stroke: latin ? .72 : .24,
+    family: latin ? latinNameFont : font,
+    name: true
+  });
 }
 
 export function makeLabel(data) {
   const colors = themes[data.theme];
   const layout = sections(data);
   const rules = layout.slice(1).map(({ start }) =>
-    `<path d="M${start + .75} 3.1l-1.5 11.5" fill="none" stroke="${colors.divider}" stroke-width=".23"/>`).join('');
+    `<path d="M${start + .75} 2.95l-1.3 12.1" fill="none" stroke="${colors.divider}" stroke-width=".23"/>`).join('');
   const name = layout.find(section => section.type === 'name');
   const ribbon = name && data.theme !== 'white'
     ? `<path d="M${Math.max(5, name.start - 6)} 15.6Q${name.start + 4} 12.65 ${name.start + 12} 14.65T69.9 14.35Q63 16.87 ${name.start + 12} 15.78Q${name.start + 2} 14.7 ${Math.max(5, name.start - 6)} 15.6Z" fill="${colors.wave}"/>`
     : '';
   const pinkDecor = data.theme === 'pink' && layout.length
     ? `<path d="${frame}" fill="url(#pink-checks)"/>
-<path d="M2 15.5Q30-1 73 4M2 16.6Q43 0 73 9" fill="none" stroke="#fff6f8" stroke-width=".43" opacity=".54" clip-path="url(#plaque-clip)"/>`
+<path d="M1 15.5Q10 18 22 16M50 16.6Q62 19 74 11" fill="none" stroke="#fff6f8" stroke-width=".43" opacity=".54" clip-path="url(#plaque-clip)"/>`
     : '';
   const heart = data.theme === 'pink' && data.brandLogo && name
     ? '<path d="M71.3 12.1c1-1 2.05-.05.78 1.2l-1.26 1.22-.72-1.48c-.61-1.29.66-1.78 1.2-.94Z" fill="none" stroke="#fff8ed" stroke-width=".3"/>'
     : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="75mm" height="18mm" viewBox="0 0 75 18" role="img" aria-label="簽名球收藏標籤預覽" xml:lang="zh-Hant-TW">
 <defs>
+  <filter id="reverse-wordmark" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -.5 -.9 -.2 1.46 0"/>
+  </filter>
   <clipPath id="plaque-clip"><path d="${frame}"/></clipPath>
   <pattern id="pink-checks" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><path d="M0 0h2.25v2.25H0zM2.25 2.25h2.25v2.25H2.25z" fill="#fff0f6" opacity=".18"/></pattern>
   <linearGradient id="label-face" x2="0%" y2="100%"><stop stop-color="${colors.top}"/><stop offset=".68" stop-color="${colors.bottom}"/><stop offset="1" stop-color="${colors.bottom}"/></linearGradient>
@@ -113,6 +155,6 @@ ${pinkDecor}
 ${ribbon}
 ${heart}
 ${rules}
-<g font-family="${font}">${layout.map(section => renderSection(section, colors)).join('')}</g>
+<g font-family="${font}">${layout.map(section => renderSection(section, colors, data.theme)).join('')}</g>
 </svg>`;
 }
