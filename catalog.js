@@ -4,8 +4,8 @@ const archive = 'https://www.ptt.cc/bbs/Baseball/M.1704349131.A.DFA.html';
 
 const activeTeams = [
   ['lions', '統一 7-ELEVEn 獅', '統一獅', 'https://www.thesportsdb.com/team/144301-Uni-President-Lions'],
-  ['brothers', '中信兄弟', '中信兄弟', earlierTeams],
-  ['guardians', '富邦悍將', '富邦悍將', 'https://www.fubonguardians.com/content/info/Team'],
+  ['brothers', '中信兄弟', '中信兄弟', 'https://www.thesportsdb.com/team/144298-CTBC-Brothers'],
+  ['guardians', '富邦悍將', '富邦悍將', 'https://stats.cpbl.com.tw/schedule'],
   ['monkeys', '樂天桃猿', '樂天桃猿', archive],
   ['dragons', '味全龍', '味全龍', archive],
   ['hawks', '台鋼雄鷹', '台鋼雄鷹', 'https://cpblstats.com/tsg-hawks-unveil-team-logo/']
@@ -14,7 +14,7 @@ const activeTeams = [
 const historicalTeams = [
   ['old-lions', '統一獅（1990 年版）', '統一獅', earlierTeams],
   ['old-dragons', '味全龍（1994–1999 年版）', '味全龍', history],
-  ['elephants', '兄弟象', '兄弟象', earlierTeams],
+  ['elephants', '兄弟象', '兄弟象', archive],
   ['tigers', '三商虎', '三商虎', history],
   ['bears', '俊國熊', '俊國熊', earlierTeams],
   ['eagles', '時報鷹', '時報鷹', history],

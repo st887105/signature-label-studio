@@ -1,7 +1,7 @@
 import { GAS_URL } from './config.js?v=1.3.0';
 import { makePdf, makePng } from './exports.js?v=1.3.0';
 import { makeLabel } from './label.js?v=1.3.0';
-import { teams, brands } from './catalog.js?v=1.3.0';
+import { teams, brands } from './catalog.js?v=1.3.2';
 
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
 const preview = document.getElementById('preview');
@@ -64,7 +64,7 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
     if (!entry) return;
     pendingImages++;
     try {
-      const response = await fetch(`assets/${entry.id}.webp`, { signal: AbortSignal.timeout(8000) });
+      const response = await fetch(`assets/${entry.id}.webp?v=1.3.2`, { signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error('Image unavailable');
       const data = await imageData(await response.blob());
       if (request !== presetRequest) return;
