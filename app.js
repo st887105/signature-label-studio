@@ -1,6 +1,7 @@
-import { GAS_URL } from './config.js?v=1.3.0';
-import { makePdf, makePng } from './exports.js?v=1.3.0';
-import { makeLabel } from './label.js?v=1.3.0';
+import { setupBatch } from './batch.js?v=1.5.0';
+import { GAS_URL } from './config.js?v=1.5.0';
+import { makePdf, makePng } from './exports.js?v=1.5.0';
+import { makeLabel } from './label.js?v=1.5.0';
 import { teams, brands } from './catalog.js?v=1.3.2';
 
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
@@ -215,5 +216,16 @@ document.getElementById('clear-images').addEventListener('click', () => {
   render();
 });
 document.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', exportLabel));
+setupBatch(() => ({
+  name: nameField.value.trim(),
+  team: teamField.value.trim(),
+  cheer: cheerField.value.trim(),
+  source: sourceField.value.trim(),
+  year: yearField.value.trim(),
+  logo: teamImages.image(),
+  brandLogo: brandImages.image(),
+  brandId: brandImages.presetId(),
+  theme: palette.querySelector(':checked').value
+}));
 render();
 void loadThemes();
