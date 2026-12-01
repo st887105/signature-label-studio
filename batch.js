@@ -1,0 +1,165 @@
+import { makeLabel } from './label.js?v=1.5.0';
+
+const STORAGE='signature-label-batch-v1';
+const W=75,H=18,PW=210,PH=297;
+const keys=['top','right','bottom','left','gapX','gapY'];
+let items=[],page=0,busy=false,current=()=>({});
+const el=id=>document.getElementById(id);
+const limits=n=>Number.isFinite(Number(n))?Math.max(0,Math.min(50,Number(n))):5;
+const opts=()=>Object.fromEntries(keys.map(k=>[k,limits(el('a4-'+k).value)]));
+const layout=()=>{
+  const m=opts();
+  const cols=Math.max(0,Math.floor((PW-m.left-m.right+m.gapX+1e-8)/(W+m.gapX)));
+  const rows=Math.max(0,Math.floor((PH-m.top-m.bottom+m.gapY+1e-8)/(H+m.gapY)));
+  return {...m,cols,rows,count:cols*rows};
+};
+const normalize=o=>({
+ name:String(o.name||'').slice(0,24),team:String(o.team||'').slice(0,24),
+ cheer:String(o.cheer||'').slice(0,24),source:String(o.source||'').slice(0,32),
+ year:String(o.year||'').slice(0,4),theme:['black','pink','white'].includes(o.theme)?o.theme:'black',
+ logo:typeof o.logo==='string'&&o.logo.startsWith('data:image/')?o.logo:'',
+ brandLogo:typeof o.brandLogo==='string'&&o.brandLogo.startsWith('data:image/')?o.brandLogo:'',
+ brandId:String(o.brandId||'').slice(0,40)
+});
+function backup(){
+  try{localStorage.setItem(STORAGE,JSON.stringify({items,margins:opts()}));return true;}
+  catch{return false;}
+}
+function download(blob,name){
+  const u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+function btn(label,cb){
+  const b=document.createElement('button');b.type='button';b.className='batch-small';b.textContent=label;
+  b.addEventListener('click',cb);return b;
+}
+function redraw(){
+  const ok=backup(), d=layout(),total=d.count?Math.max(1,Math.ceil(items.length/d.count)):1;
+  page=Math.max(0,Math.min(page,total-1));
+  const list=el('batch-list');list.replaceChildren();
+  if(!items.length){const p=document.createElement('p');p.className='hint';p.textContent='尚未加入標籤。請先設計單張，再按「加入 A4 清單」。';list.append(p);}
+  items.forEach((item,i)=>{
+    const article=document.createElement('article');article.className='batch-item';
+    const header=document.createElement('div');header.className='batch-item-header';
+    const title=document.createElement('strong');title.textContent=`${i+1}. ${item.name||'空白標籤'} · ${item.team||'未填隊伍'}`;
+    const controls=document.createElement('div');controls.className='batch-actions';
+    controls.append(
+      btn('上移',()=>{if(i){[items[i-1],items[i]]=[items[i],items[i-1]];redraw();}}),
+      btn('下移',()=>{if(i<items.length-1){[items[i+1],items[i]]=[items[i],items[i+1]];redraw();}}),
+      btn('複製',()=>{items.splice(i+1,0,{...item});redraw();}),
+      btn('刪除',()=>{items.splice(i,1);redraw();})
+    );header.append(title,controls);article.append(header);
+    const visual=document.createElement('div');visual.className='batch-item-preview';visual.innerHTML=makeLabel(item);article.append(visual);
+    const details=document.createElement('details');details.className='batch-edit';
+    const summary=document.createElement('summary');summary.textContent='編輯這張標籤';details.append(summary);
+    const grid=document.createElement('div');grid.className='batch-edit-grid';
+    for(const [key,name,max] of [['name','姓名',24],['team','隊伍',24],['cheer','應援團名',24],['source','來源／活動',32],['year','年份',4]]){
+      const label=document.createElement('label'),input=document.createElement('input');
+      label.textContent=name;input.value=item[key];input.maxLength=max;
+      input.addEventListener('change',()=>{item[key]=input.value.trim();redraw();});
+      label.append(input);grid.append(label);
+    }
+    const label=document.createElement('label'),select=document.createElement('select');
+    label.textContent='版型';
+    for(const [value,name] of [['black','黑金'],['pink','粉金'],['white','白金']])select.add(new Option(name,value));
+    select.value=item.theme;
+    select.addEventListener('change',()=>{item.theme=select.value;redraw();});
+    label.append(select);grid.append(label);details.append(grid);
+    details.append(btn('以目前上方設計取代這張（含圖檔）',()=>{items[i]=normalize(current());redraw();}));
+    article.append(details);list.append(article);
+  });
+  const sheet=el('a4-paper');sheet.replaceChildren();
+  if(d.count){
+    items.slice(page*d.count,(page+1)*d.count).forEach((item,i)=>{
+      const x=d.left+(i%d.cols)*(W+d.gapX),y=d.top+Math.floor(i/d.cols)*(H+d.gapY);
+      const span=document.createElement('div');span.className='a4-placed-label';
+      span.style.left=`${x/PW*100}%`;span.style.top=`${y/PH*100}%`;
+      span.style.width=`${W/PW*100}%`;span.style.height=`${H/PH*100}%`;
+      span.innerHTML=makeLabel(item);sheet.append(span);
+    });
+  }
+  el('a4-stats').textContent=d.count?`共 ${items.length} 張｜每頁 ${d.cols} 欄 × ${d.rows} 列（最多 ${d.count} 張）｜共 ${total} 頁`:'邊界或間距太大，無法放入 75 × 18 mm 標籤。';
+  el('a4-page-label').textContent=`第 ${page+1}／${total} 頁`;
+  el('a4-prev').disabled=page===0;el('a4-next').disabled=page>=total-1;
+  el('a4-download').disabled=busy||!items.length||!d.count;
+  el('a4-message').textContent=ok?'清單與排版設定會自動保存在此瀏覽器；可另存 JSON 備份。':'瀏覽器儲存空間不足，請下載 JSON 清單備份。';
+}
+function pt(mm){return (mm*72/25.4).toFixed(5);}
+function toPdf(images){
+  const parts=['%PDF-1.4\n'],offsets=[0];let bytes=parts[0].length;
+  function obj(pieces){
+    const number=offsets.length;offsets.push(bytes);
+    for(const p of [`${number} 0 obj\n`,...pieces,'\nendobj\n']){parts.push(p);bytes+=typeof p==='string'?p.length:p.byteLength;}
+  }
+  obj(['<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>']);
+  obj([`<< /Type /Pages /Kids [${images.map((_,i)=>`${3+3*i} 0 R`).join(' ')}] /Count ${images.length} >>`]);
+  images.forEach((jpg,i)=>{
+    const page=3+i*3,content=page+1,img=page+2;
+    const draw=`q\n${pt(PW)} 0 0 ${pt(PH)} 0 0 cm\n/Pic Do\nQ\n`;
+    obj([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(PW)} ${pt(PH)}] /Resources << /XObject << /Pic ${img} 0 R >> >> /Contents ${content} 0 R >>`]);
+    obj([`<< /Length ${draw.length} >>\nstream\n${draw}endstream`]);
+    obj([`<< /Type /XObject /Subtype /Image /Width 2480 /Height 3508 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.byteLength} >>\nstream\n`,jpg,'\nendstream']);
+  });
+  parts.push(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`,...offsets.slice(1).map(v=>`${String(v).padStart(10,'0')} 00000 n \n`),`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${bytes}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function paintSvg(ctx,svg,x,y,w,h){
+  const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+  try{const image=new Image();image.src=url;await image.decode();ctx.drawImage(image,x,y,w,h);}
+  finally{URL.revokeObjectURL(url);}
+}
+async function makePdf(){
+  const d=layout();if(!d.count||!items.length||busy)return;
+  busy=true;redraw();
+  try{
+    const jpgs=[],copies=items.map(o=>({...o}));
+    for(let p=0;p<Math.ceil(copies.length/d.count);p++){
+      const canvas=document.createElement('canvas');canvas.width=2480;canvas.height=3508;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      const sx=mm=>mm/PW*canvas.width,sy=mm=>mm/PH*canvas.height;
+      const part=copies.slice(p*d.count,(p+1)*d.count);
+      for(let i=0;i<part.length;i++){
+        const x=d.left+(i%d.cols)*(W+d.gapX),y=d.top+Math.floor(i/d.cols)*(H+d.gapY);
+        await paintSvg(ctx,makeLabel(part[i]),sx(x),sy(y),sx(W),sy(H));
+      }
+      const b=await new Promise((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(Error('無法編碼頁面')),'image/jpeg',.98));
+      jpgs.push(new Uint8Array(await b.arrayBuffer()));
+      canvas.width=0;canvas.height=0;
+      el('a4-message').textContent=`正在產生 A4：${p+1}／${Math.ceil(copies.length/d.count)} 頁`;
+    }
+    download(toPdf(jpgs),'signature-label-A4-75x18mm.pdf');
+    el('a4-message').textContent=`已產生 ${jpgs.length} 頁 A4 PDF，列印時請選「實際大小／100%」，不要符合頁面。`;
+  }catch(e){console.error(e);el('a4-message').textContent='A4 PDF 產生失敗，請檢查圖示來源後重試。';}
+  finally{busy=false;el('a4-download').disabled=false;}
+}
+function setupBatch(getData){
+  current=getData;
+  try{
+    const old=JSON.parse(localStorage.getItem(STORAGE)||'null');
+    if(old&&Array.isArray(old.items))items=old.items.map(normalize);
+    if(old&&old.margins)for(const k of keys)if(old.margins[k]!==undefined)el('a4-'+k).value=limits(old.margins[k]);
+  }catch{}
+  el('batch-add').addEventListener('click',()=>{items.push(normalize(current()));const d=layout();page=d.count?Math.ceil(items.length/d.count)-1:0;redraw();});
+  el('batch-clear').addEventListener('click',()=>{if(items.length&&confirm('確定清空 A4 標籤清單嗎？建議先備份 JSON。')){items=[];page=0;redraw();}});
+  el('batch-save').addEventListener('click',()=>download(new Blob([JSON.stringify({version:1,items,margins:opts()},null,2)],{type:'application/json'}),'signature-label-list.json'));
+  el('batch-import').addEventListener('change',async event=>{
+    const file=event.target.files?.[0];if(!file)return;
+    try{
+      const data=JSON.parse(await file.text());
+      if(!Array.isArray(data.items)||data.items.length>5000)throw Error('清單格式錯誤或超過 5,000 張');
+      if(items.length&&!confirm('匯入會取代現有標籤清單，確定繼續嗎？'))return;
+      items=data.items.map(normalize);page=0;
+      if(data.margins)for(const k of keys)if(data.margins[k]!==undefined)el('a4-'+k).value=limits(data.margins[k]);
+      redraw();
+    }catch(e){el('a4-message').textContent='匯入失敗：'+e.message;}
+    finally{event.target.value='';}
+  });
+  keys.forEach(k=>el('a4-'+k).addEventListener('input',()=>{page=0;redraw();}));
+  el('a4-prev').addEventListener('click',()=>{page--;redraw();});
+  el('a4-next').addEventListener('click',()=>{page++;redraw();});
+  el('a4-download').addEventListener('click',makePdf);
+  redraw();
+}
+
+export { setupBatch };
