@@ -1,3 +1,4 @@
+import { makeWord } from './word.js?v=1.6.0';
 import { makeLabel } from './label.js?v=1.5.0';
 
 const STORAGE='signature-label-batch-v1';
@@ -83,6 +84,7 @@ function redraw(){
   el('a4-page-label').textContent=`第 ${page+1}／${total} 頁`;
   el('a4-prev').disabled=page===0;el('a4-next').disabled=page>=total-1;
   el('a4-download').disabled=busy||!items.length||!d.count;
+  el('a4-download-word').disabled=busy||!items.length||!d.count;
   el('a4-message').textContent=ok?'清單與排版設定會自動保存在此瀏覽器；可另存 JSON 備份。':'瀏覽器儲存空間不足，請下載 JSON 清單備份。';
 }
 function pt(mm){return (mm*72/25.4).toFixed(5);}
@@ -109,7 +111,7 @@ async function paintSvg(ctx,svg,x,y,w,h){
   try{const image=new Image();image.src=url;await image.decode();ctx.drawImage(image,x,y,w,h);}
   finally{URL.revokeObjectURL(url);}
 }
-async function makePdf(){
+async function makePrint(format='pdf'){
   const d=layout();if(!d.count||!items.length||busy)return;
   busy=true;redraw();
   try{
@@ -128,10 +130,11 @@ async function makePdf(){
       canvas.width=0;canvas.height=0;
       el('a4-message').textContent=`正在產生 A4：${p+1}／${Math.ceil(copies.length/d.count)} 頁`;
     }
-    download(toPdf(jpgs),'signature-label-A4-75x18mm.pdf');
-    el('a4-message').textContent=`已產生 ${jpgs.length} 頁 A4 PDF，列印時請選「實際大小／100%」，不要符合頁面。`;
+    const isWord=format==='docx';
+    download(isWord?makeWord(jpgs):toPdf(jpgs),`signature-label-A4-75x18mm.${format}`);
+    el('a4-message').textContent=`已產生 ${jpgs.length} 頁 A4 ${isWord?'Word':'PDF'}，列印時請選「實際大小／100%」，不要符合頁面。`;
   }catch(e){console.error(e);el('a4-message').textContent='A4 PDF 產生失敗，請檢查圖示來源後重試。';}
-  finally{busy=false;el('a4-download').disabled=false;}
+  finally{busy=false;el('a4-download').disabled=false;el('a4-download-word').disabled=false;}
 }
 function setupBatch(getData){
   current=getData;
@@ -158,7 +161,8 @@ function setupBatch(getData){
   keys.forEach(k=>el('a4-'+k).addEventListener('input',()=>{page=0;redraw();}));
   el('a4-prev').addEventListener('click',()=>{page--;redraw();});
   el('a4-next').addEventListener('click',()=>{page++;redraw();});
-  el('a4-download').addEventListener('click',makePdf);
+  el('a4-download').addEventListener('click',()=>makePrint('pdf'));
+  el('a4-download-word').addEventListener('click',()=>makePrint('docx'));
   redraw();
 }
 
