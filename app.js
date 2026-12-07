@@ -1,4 +1,4 @@
-import { setupBatch } from './batch.js?v=1.5.0';
+import { setupBatch } from './batch.js?v=1.6.0';
 import { GAS_URL } from './config.js?v=1.5.0';
 import { makePdf, makePng } from './exports.js?v=1.5.0';
 import { makeLabel } from './label.js?v=1.5.0';
