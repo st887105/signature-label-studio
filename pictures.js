@@ -85,13 +85,17 @@ export function setupPictures({ use }) {
       : '目前使用原圖，可按「調整去背」改用去背圖。';
   }
 
+  const unsaved = new Set();
+
   async function keep(record) {
     records = [...records.filter(item => item.id !== record.id), record];
     message.textContent = '';
     try {
       await save('pictures', record);
+      unsaved.delete(record.id);
     } catch (error) {
       console.error(error);
+      unsaved.add(record.id);
       message.textContent = `「${record.name}」這次可以用，但瀏覽器沒有空間或不允許儲存，關閉頁面後會消失。`;
     }
     tell(record);
@@ -135,16 +139,18 @@ export function setupPictures({ use }) {
 
   async function publish(id, use) {
     const record = get(id);
-    message.textContent = `「${record.name}」正在放進共用圖庫。`;
+    // 這台裝置存不下時，共用上傳的訊息不能蓋掉提醒。
+    const lost = () => unsaved.has(id) ? '這台裝置沒有空間，關閉頁面後就不會留在這台裝置。' : '';
+    message.textContent = `「${record.name}」正在放進共用圖庫。${lost()}`;
     try {
       const link = await shared.publish({ name: record.name, kind: use, image: record.image });
       if (!get(id)) return;
       await keep({ ...get(id), shared: link });
-      message.textContent = `「${record.name}」已放進共用圖庫，換裝置打開網站也找得到。`;
+      message.textContent = `「${record.name}」已放進共用圖庫，換裝置打開網站也找得到。${lost()}`;
       if (get(id).image !== record.image || get(id).name !== record.name) await refreshShared(id);
       await loadShared();
     } catch (error) {
-      message.textContent = `「${record.name}」已存在這台裝置，但沒有放進共用圖庫：${error.message}`;
+      message.textContent = unsaved.has(id) ? `「${record.name}」沒有放進共用圖庫：${error.message}${lost()}` : `「${record.name}」已存在這台裝置，但沒有放進共用圖庫：${error.message}`;
       drawList();
     }
   }
@@ -423,7 +429,12 @@ export function setupPictures({ use }) {
   }
 
   el('shared').hidden = !shared.enabled;
+  el('open-shared').hidden = !shared.enabled;
   if (shared.enabled) {
+    el('open-shared').addEventListener('click', () => {
+      el('uploads').open = true;
+      requestAnimationFrame(() => el('shared-title').scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    });
     el('share-upload').checked = shared.share.get();
     el('share-upload').addEventListener('change', event => shared.share.set(event.target.checked));
     el('nickname').value = shared.nickname.get();

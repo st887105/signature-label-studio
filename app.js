@@ -1,12 +1,12 @@
 import { setupBatch } from './batch.js?v=1.9.0';
-import { setupCheer } from './cheer.js?v=1.9.0';
+import { setupCheer } from './cheer.js?v=1.9.1';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.9.0';
 import { makeLabel } from './label.js?v=1.9.0';
-import { setupPictures } from './pictures.js?v=1.9.1';
+import { setupPictures } from './pictures.js?v=1.9.2';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
-import { teams, brands } from './catalog.js?v=1.7.0';
+import { teams, brands } from './catalog.js?v=1.9.1';
 
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
 const preview = document.getElementById('preview');
@@ -115,10 +115,10 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
   async function choosePreset(fillText) {
     const request = ++presetRequest;
     const entry = entries.get(menu.value);
-    link.hidden = !entry;
-    if (entry) link.href = entry.source;
+    link.hidden = !entry?.source;
+    if (entry?.source) link.href = entry.source;
     presetImage = '';
-    const nextDefault = entry ? (defaultText ?? entry.text ?? entry.label) : '';
+    const nextDefault = entry ? (entry.text ?? defaultText ?? entry.label) : '';
     if (fillText && (!field.value.trim() || field.value === lastDefault)) field.value = nextDefault;
     lastDefault = nextDefault;
     status.textContent = '';

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
-  <link rel="stylesheet" href="style.css?v=1.9.0">
-  <script type="module" src="app.js?v=1.9.1"></script>
+  <link rel="stylesheet" href="style.css?v=1.9.1">
+  <script type="module" src="app.js?v=1.9.2"></script>
 </head>
 <body>
   <header class="masthead">
@@ -58,12 +58,13 @@
         <input id="cheer" maxlength="24" placeholder="例：Uni-Girls">
         <label for="brand-preset">商家圖示</label>
         <select id="brand-preset"><option value="">不使用預設商家圖示</option></select>
+        <button type="button" id="open-shared" hidden>看共用圖庫</button>
         <label for="source">來源／活動</label>
         <input id="source" maxlength="32" placeholder="例：一日店長">
         <label for="year">活動年份</label>
         <input id="year" inputmode="numeric" maxlength="4" placeholder="例：2026">
         <details class="uploads" id="uploads">
-          <summary>上傳自己的圖檔與我的圖庫<span id="picture-count"></span></summary>
+          <summary>共用圖庫與上傳自己的圖檔<span id="picture-count"></span></summary>
           <label for="logo">隊徽圖片（中間）</label>
           <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
           <div id="logo-current" class="picture-current" role="status" hidden></div>
@@ -76,7 +77,7 @@
             <label class="cut-check"><input id="share-upload" type="checkbox"> 上傳後也放進共用圖庫，打開這個網站的人都能看到並使用</label>
             <label for="nickname">暱稱（可不填，只有管理者看得到）</label>
             <input id="nickname" maxlength="20" autocomplete="off">
-            <h3 class="picture-title">共用圖庫</h3>
+            <h3 class="picture-title" id="shared-title">共用圖庫</h3>
             <p class="hint">不用登入，任何裝置打開都一樣。上傳會記下時間、圖片名稱、暱稱和這台裝置的隨機代號。</p>
             <input id="shared-find" type="search" placeholder="搜尋名稱" aria-label="搜尋共用圖庫" hidden>
             <p id="shared-message" class="hint" role="status"></p>
@@ -152,7 +153,7 @@
         </div>
       </div>
     </section>
-    <details><summary>版本紀錄</summary><p>v1.9.0 · 2026 年 12 月 28 日 · 新增共用圖庫，免登入就能在不同裝置看到與使用大家放進來的圖，並有管理者後台。</p><p>v1.8.2 · 2026 年 12 月 28 日 · 緞帶內的文字上下置中。</p><p>v1.8.1 · 2026 年 12 月 28 日 · 商家圖與活動文字依格子大小調整並置中，緞帶寬度跟著文字；STANCAVE 在黑金版改放圓角白牌。</p><p>v1.8.0 · 2026 年 12 月 28 日 · 上傳的圖片自動去背成透明 PNG，並存進「我的圖庫」，可改名、調整去背、再次使用或刪除；JSON 備份包含圖庫。</p><p>v1.7.1 · 2026 年 12 月 28 日 · 隊名與應援團名分成兩行不再重疊，隊徽略為縮小。</p><p>v1.7.0 · 2026 年 12 月 28 日 · 應援團可從選單選或自己新增隊徽，保留最近 10 次生成，單張圖片可選特大、大、一般、小、特小；修正 A4 清單預覽會顯示成別張姓名的問題。</p><p>v1.6.0 · 2026 年 12 月 7 日 · A4 多張標籤新增 Word（DOCX）匯出，保留原本的 PDF 與預覽、邊界設定。</p><p>v1.5.0 · 2026 年 12 月 1 日 · 新增多張標籤清單、A4 自動排版、多頁 PDF、可調整邊界與間距、備份匯入。</p><p>v1.3.2 · 2026 年 11 月 29 日 · 更換富邦悍將、中信兄弟與兄弟象隊徽。</p><p>v1.3.1 · 2026 年 11 月 29 日 · 新增網站製作署名。</p><p>v1.3.0 · 2026 年 11 月 29 日 · 加粗姓名、放大隊徽、新增應援團名及活動年份。</p><p>v1.2.0 · 2026 年 11 月 29 日 · 中職現役與歷史隊徽、商家圖示及雙區自訂圖檔。</p><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
+    <details><summary>版本紀錄</summary><p>v1.9.1 · 2026 年 12 月 29 日 · 商家圖示選單新增「心碎小狗」，選單下方可直接打開共用圖庫。</p><p>v1.9.0 · 2026 年 12 月 28 日 · 新增共用圖庫，免登入就能在不同裝置看到與使用大家放進來的圖，並有管理者後台。</p><p>v1.8.2 · 2026 年 12 月 28 日 · 緞帶內的文字上下置中。</p><p>v1.8.1 · 2026 年 12 月 28 日 · 商家圖與活動文字依格子大小調整並置中，緞帶寬度跟著文字；STANCAVE 在黑金版改放圓角白牌。</p><p>v1.8.0 · 2026 年 12 月 28 日 · 上傳的圖片自動去背成透明 PNG，並存進「我的圖庫」，可改名、調整去背、再次使用或刪除；JSON 備份包含圖庫。</p><p>v1.7.1 · 2026 年 12 月 28 日 · 隊名與應援團名分成兩行不再重疊，隊徽略為縮小。</p><p>v1.7.0 · 2026 年 12 月 28 日 · 應援團可從選單選或自己新增隊徽，保留最近 10 次生成，單張圖片可選特大、大、一般、小、特小；修正 A4 清單預覽會顯示成別張姓名的問題。</p><p>v1.6.0 · 2026 年 12 月 7 日 · A4 多張標籤新增 Word（DOCX）匯出，保留原本的 PDF 與預覽、邊界設定。</p><p>v1.5.0 · 2026 年 12 月 1 日 · 新增多張標籤清單、A4 自動排版、多頁 PDF、可調整邊界與間距、備份匯入。</p><p>v1.3.2 · 2026 年 11 月 29 日 · 更換富邦悍將、中信兄弟與兄弟象隊徽。</p><p>v1.3.1 · 2026 年 11 月 29 日 · 新增網站製作署名。</p><p>v1.3.0 · 2026 年 11 月 29 日 · 加粗姓名、放大隊徽、新增應援團名及活動年份。</p><p>v1.2.0 · 2026 年 11 月 29 日 · 中職現役與歷史隊徽、商家圖示及雙區自訂圖檔。</p><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
   </main>
   <dialog id="cut-dialog" aria-labelledby="cut-title">
     <h2 id="cut-title">調整去背</h2>

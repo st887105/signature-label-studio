@@ -1,4 +1,4 @@
-import { cheerTeams, teams } from './catalog.js?v=1.7.0';
+import { cheerTeams, teams } from './catalog.js?v=1.9.1';
 import { newId, readAll, remove, save } from './store.js?v=1.9.0';
 
 const OWN_GROUP = '我新增的';
