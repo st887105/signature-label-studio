@@ -18,7 +18,7 @@ const measure = document.createElement('canvas').getContext('2d');
 const frame = 'M5.1.48h64.8c1.35 0 1.45 1.6 2.65 2.12l1.16.51c.62.28.81.65.81 1.32v9.14c0 .67-.19 1.04-.81 1.32l-1.16.51c-1.2.52-1.3 2.12-2.65 2.12H5.1c-1.35 0-1.45-1.6-2.65-2.12l-1.16-.51c-.62-.28-.81-.65-.81-1.32V4.43c0-.67.19-1.04.81-1.32l1.16-.51C3.65 2.08 3.75.48 5.1.48Z';
 
 // 同一頁會同時放多張標籤，id 必須各自獨立，否則清單會畫出第一張的姓名與配色。
-const localIds = /(id="|href="#|url\(#)(reverse-wordmark|plaque-clip|pink-checks|label-face|label-frame|label-highlight|name-glyph|ribbon-star|year-laurel)(?=[")])/g;
+const localIds = /(id="|href="#|url\(#)(reverse-wordmark|plaque-clip|pink-checks|label-face|label-frame|label-highlight|name-glyph|year-laurel)(?=[")])/g;
 let serial = 0;
 
 function escapeXml(value) {
@@ -59,35 +59,112 @@ function sections({ name, team, source, logo, brandLogo, cheer, year, brandId, c
   });
 }
 
+// 內框可用高度（mm）。活動區的圖與文字整組置中，並依格子大小縮放。
+const usable = 13.1;
+
+function textWidth(value, italic = false) {
+  measure.font = `${italic ? 'italic' : 'normal'} 900 100px ${font}`;
+  return measure.measureText(value).width / 100;
+}
+
+// 圖片都存成 PNG，寬高就在檔頭，不必等圖片載入。
+function aspect(href) {
+  const head = /^data:image\/png;base64,([A-Za-z0-9+/]{32})/.exec(href);
+  if (!head) return 1;
+  const bytes = Uint8Array.from(atob(head[1]), char => char.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  return (view.getUint32(16) / view.getUint32(20)) || 1;
+}
+
+// 決定圖、緞帶與年份的大小：先依圖形分配高度，被寬度卡住的一方把空間讓給另一方。
+function fitSource({ value, year, logo }, width, stars) {
+  const room = Math.min(44, width - 2.15);
+  const ratio = aspect(logo);
+  const wide = Math.min(1, Math.max(0, (ratio - 1.2) / 2.4));
+  const gap = .45;
+  // 每 1 mm 字級佔的高度：緞帶含弧度 1.63，年份 0.88。
+  const unit = (value ? 1.63 : 0) + (year ? (value ? .88 : .74) : 0);
+  if (!unit) {
+    const height = Math.min(11.6, room / ratio);
+    return { logoWidth: height * ratio, logoHeight: height, gap };
+  }
+  const space = usable - gap * ((value ? 1 : 0) + (year ? 1 : 0));
+  const share = value && year ? .42 - .035 * wide : value ? .58 - .1 * wide : .68 - .06 * wide;
+  const most = value
+    ? Math.min(5, stars ? room / (textWidth(value) + 2.35) : (room - 2) / textWidth(value))
+    : Math.min(5, (room - 1) / textWidth(year, true));
+  let logoHeight = Math.min(share * space, room / ratio);
+  const size = Math.min(most, (space - logoHeight) / unit);
+  // 活動名稱很長、字被縮小時，年份仍保留看得清楚的大小。
+  const yearSize = !year ? 0 : value ? Math.max(size * 1.19, 2.9) : size;
+  logoHeight = Math.min(room / ratio, space - (value ? size * 1.63 : 0) - yearSize * .74, space * (share + .12));
+  return { logoWidth: logoHeight * ratio, logoHeight, gap, size, yearSize, room };
+}
+
 function renderSource(section, colors, theme) {
   const { value, start, width, logo, year, brandId } = section;
   const center = start + width / 2;
   if (!logo) {
-    return (year ? textLine(year, center, value ? 5.4 : 8.9, width - 3.5, 3.6, colors.ink, { italic: true }) : '')
-      + (value ? textLine(value, center, year ? 11.1 : 8.9, width - 3.6, 4.65, colors.ink) : '');
+    // 只有文字時同樣依格子放大，年份約為活動名稱的四分之三。
+    const lines = [year && { text: year, ratio: value ? .77 : 1, italic: true }, value && { text: value, ratio: 1 }].filter(Boolean);
+    const most = Math.min(lines.length > 1 ? 6.4 : 7.6, ...lines.map(line => (width - 3.6) / textWidth(line.text, line.italic) / line.ratio));
+    const heights = lines.map(line => most * line.ratio * .86);
+    const gap = lines.length > 1 ? 1.5 : 0;
+    let top = 9 - (heights.reduce((sum, height) => sum + height, 0) + gap) / 2;
+    return lines.map((line, i) => {
+      const y = top + heights[i] / 2;
+      top += heights[i] + gap;
+      return textLine(line.text, center, y.toFixed(2), width - 3.5, most * line.ratio, colors.ink, { italic: Boolean(line.italic) });
+    }).join('');
   }
-  const badgeWidth = Math.min(20.4, width - 2.15);
-  const x = center - badgeWidth / 2;
-  const hasCopy = value || year;
-  const badgeY = hasCopy ? 2.05 : 4.3;
-  const badgeHeight = hasCopy ? 4.75 : 9.4;
-  const reverse = brandId === 'stancave' && theme === 'pink' && hasCopy;
-  const capsule = reverse
-    ? `<rect x="${x}" y="${badgeY}" width="${badgeWidth}" height="${badgeHeight}" rx="2.2" fill="#201223" stroke="#fff6e8" stroke-width=".35"/>`
+
+  const pink = theme === 'pink';
+  const { logoWidth, logoHeight, gap, size = 0, yearSize = 0, room } = fitSource(section, width, pink && value);
+  const scale = size / 2.9;
+  const total = logoHeight + (value ? gap + size * 1.63 : 0) + (year ? gap + yearSize * .74 : 0);
+  let top = 9 - total / 2;
+
+  // STANCAVE 原檔是白底深灰字：粉金版反白放深色牌，其他版型放圓角白牌，深色底才讀得清楚。
+  const plate = brandId === 'stancave';
+  const reverse = plate && pink;
+  const inset = plate ? logoHeight * (reverse ? .08 : .04) : 0;
+  const x = center - logoWidth / 2;
+  const box = plate
+    ? `<rect x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${logoWidth.toFixed(2)}" height="${logoHeight.toFixed(2)}" rx="${(logoHeight * (reverse ? .46 : .2)).toFixed(2)}" fill="${reverse ? '#201223' : '#ffffff'}" stroke="${reverse ? '#fff6e8' : theme === 'white' ? 'none' : '#fbd379'}" stroke-width=".35"/>`
     : '';
-  const logoEffect = reverse ? ' filter="url(#reverse-wordmark)"' : '';
-  const badge = `<image class="brand-badge" href="${logo}" x="${x + (reverse ? .65 : 0)}" y="${badgeY + (reverse ? .45 : 0)}" width="${badgeWidth - (reverse ? 1.3 : 0)}" height="${badgeHeight - (reverse ? .9 : 0)}" preserveAspectRatio="xMidYMid meet"${logoEffect}/>`;
-  const ribbon = value ? `<path d="M${x + .55} 8.2q${(badgeWidth - 1.1) / 2} -1.9 ${badgeWidth - 1.1} 0l-.62 1.85.62 1.93q${-(badgeWidth - 1.1) / 2} -1.68 ${-(badgeWidth - 1.1)} 0l.62-1.93Z" fill="${theme === 'pink' ? '#a02465' : theme === 'white' ? '#f1e5cf' : colors.outline}" stroke="#fbd379" stroke-width=".35"/>` : '';
-  const ink = theme === 'white' ? colors.ink : '#fff9ed';
-  const stars = value && theme === 'pink'
-    ? `<g fill="#fff0ac"><path id="ribbon-star" d="M0-.85l.25.55.6.06-.45.4.12.6L0 .44l-.52.32.12-.6-.45-.4.6-.06Z" transform="translate(${x + 2.6} 9.42)"/><use href="#ribbon-star" transform="translate(${badgeWidth - 5.2} 0)"/></g>`
-    : '';
-  const laurels = year && theme === 'pink'
-    ? `<g fill="#fbc454" stroke="#a95d1b" stroke-width=".12"><path id="year-laurel" transform="translate(${x + 3.1} 14.5)" d="M.8.55Q-1.9.55-2.45-2.1l.38-.1Q-1.66-.26.8.33ZM-1.63-.3q-1.27.15-1.66-.9 1.07-.2 1.66.9Zm-.6-1.03q-1.17-.22-1.3-1.3 1.13.09 1.3 1.3ZM-.6.32Q-1.93.4-2.57-.26-1.38-.52-.6.32Z"/><use href="#year-laurel" transform="translate(${center * 2} 0) scale(-1 1)"/></g>`
-    : '';
-  return capsule + badge + ribbon + stars + laurels
-    + (value ? textLine(value, center, 9.45, badgeWidth - (stars ? 6.8 : 2), 2.9, ink, { outline: ink, stroke: .12 }) : '')
-    + (year ? textLine(year, center, value ? 13.6 : 11.1, badgeWidth - 1, 3.45, colors.ink, { outline: colors.ink, stroke: .12, italic: true }) : '');
+  const badge = `<image class="brand-badge" href="${logo}" x="${(x + inset * 1.6).toFixed(2)}" y="${(top + inset).toFixed(2)}" width="${(logoWidth - inset * 3.2).toFixed(2)}" height="${(logoHeight - inset * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${reverse ? ' filter="url(#reverse-wordmark)"' : ''}/>`;
+  top += logoHeight + gap;
+
+  let ribbon = '';
+  if (value) {
+    // 緞帶寬度跟著文字，左右留白隨字級放大。
+    const band = Math.min(room, textWidth(value) * size + size * (pink ? 2.9 : 2.6));
+    const half = band / 2;
+    const left = center - half;
+    const y = top + .95 * scale;
+    const n = number => number.toFixed(2);
+    ribbon = `<path d="M${n(left)} ${n(y)}q${n(half)} ${n(-1.9 * scale)} ${n(band)} 0l${n(-.62 * scale)} ${n(1.85 * scale)} ${n(.62 * scale)} ${n(1.93 * scale)}q${n(-half)} ${n(-1.68 * scale)} ${n(-band)} 0l${n(.62 * scale)} ${n(-1.93 * scale)}Z" fill="${pink ? '#a02465' : theme === 'white' ? '#f1e5cf' : colors.outline}" stroke="#fbd379" stroke-width=".35"/>`;
+    if (pink) {
+      const away = half - 2.1 * scale;
+      const star = side => `<path d="M0-.85l.25.55.6.06-.45.4.12.6L0 .44l-.52.32.12-.6-.45-.4.6-.06Z" transform="translate(${n(center + side * away)} ${n(y + 1.22 * scale)}) scale(${n(scale)})"/>`;
+      ribbon += `<g fill="#fff0ac">${star(-1)}${star(1)}</g>`;
+    }
+    const ink = theme === 'white' ? colors.ink : '#fff9ed';
+    ribbon += textLine(value, center, n(y + 1.22 * scale), band - (pink ? 2.3 * size : 1.7 * scale), size, ink, { outline: ink, stroke: .12 });
+    top += size * 1.63 + gap;
+  }
+
+  let date = '';
+  if (year) {
+    const y = top + yearSize * .37;
+    date = textLine(year, center, y.toFixed(2), room - 1, yearSize, colors.ink, { outline: colors.ink, stroke: .12, italic: true });
+    if (pink) {
+      const grow = yearSize / 3.45;
+      const away = Math.min(textWidth(year, true) * yearSize / 2 + 2.9 * grow, room / 2 - 2.5 * grow);
+      date += `<g fill="#fbc454" stroke="#a95d1b" stroke-width=".12"><path id="year-laurel" transform="translate(${(center - away).toFixed(2)} ${(y + .9 * grow).toFixed(2)}) scale(${grow.toFixed(3)})" d="M.8.55Q-1.9.55-2.45-2.1l.38-.1Q-1.66-.26.8.33ZM-1.63-.3q-1.27.15-1.66-.9 1.07-.2 1.66.9Zm-.6-1.03q-1.17-.22-1.3-1.3 1.13.09 1.3 1.3ZM-.6.32Q-1.93.4-2.57-.26-1.38-.52-.6.32Z"/><use href="#year-laurel" transform="translate(${center * 2} 0) scale(-1 1)"/></g>`;
+    }
+  }
+  return box + badge + ribbon + date;
 }
 
 function renderTeam(section, colors, theme) {
