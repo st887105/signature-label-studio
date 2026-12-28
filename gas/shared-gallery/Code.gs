@@ -1,7 +1,9 @@
 /**
  * 簽名標籤工作室：共用圖庫與管理者後台 v1.0
  *
- * 第一次使用：執行 setup()，會自動建立試算表與圖片資料夾。
+ * 這份程式綁在一份專用試算表上（試算表 → 擴充功能 → Apps Script）。
+ * 第一次使用：執行 setup()，會在這份試算表建立三個分頁，並建立圖片資料夾。
+ * 權限只要求：這份試算表、這個程式自己建立的雲端硬碟檔案、讀取這些檔案的連線、執行者的電子郵件。
  * 同一份程式開兩個部署，執行身分都是「我」：
  *   1. 公開圖庫：存取「所有人」。只能讀使用中的圖片、新增圖片，不會輸出網頁。
  *   2. 管理者後台：存取「只有我自己」。
@@ -30,30 +32,24 @@ const MAX_SIDE = 1000;
 /* ---------- 安裝 ---------- */
 function setup() {
   const store = PropertiesService.getScriptProperties();
-  if (!store.getProperty('SHEET_ID')) {
-    const folder = DriveApp.createFolder('簽名標籤工作室｜共用圖庫');
-    const book = SpreadsheetApp.create('簽名標籤工作室｜共用圖庫紀錄');
-    DriveApp.getFileById(book.getId()).moveTo(folder);
-    Object.keys(TABS).forEach(key => {
-      const sheet = book.insertSheet(TABS[key][0]);
-      sheet.getRange(1, 1, 1, TABS[key][1].length).setValues([TABS[key][1]]).setFontWeight('bold');
-      sheet.setFrozenRows(1);
-    });
-    book.getSheetByName(TABS.config[0]).getRange(2, 1, DEFAULTS.length, 3).setValues(DEFAULTS);
-    book.deleteSheet(book.getSheets()[0]);
-    store.setProperties({ SHEET_ID: book.getId(), FOLDER_ID: folder.createFolder('圖片').getId() });
+  const book = book_();
+  Object.keys(TABS).forEach(key => {
+    if (book.getSheetByName(TABS[key][0])) return;
+    const sheet = book.insertSheet(TABS[key][0]);
+    sheet.getRange(1, 1, 1, TABS[key][1].length).setValues([TABS[key][1]]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+    if (key === 'config') sheet.getRange(2, 1, DEFAULTS.length, 3).setValues(DEFAULTS);
+  });
+  const names = Object.keys(TABS).map(key => TABS[key][0]);
+  book.getSheets().filter(sheet => !names.includes(sheet.getName()) && !sheet.getLastRow()).forEach(sheet => book.deleteSheet(sheet));
+  if (!store.getProperty('FOLDER_ID')) {
+    store.setProperties({ FOLDER_ID: Drive.Files.create({ name: '簽名標籤工作室｜共用圖庫圖片', mimeType: 'application/vnd.google-apps.folder' }, null, { fields: 'id' }).id });
   }
-  const url = book_().getUrl();
-  console.log('完成：' + url);
-  return url;
+  console.log('完成：' + book.getUrl());
+  return book.getUrl();
 }
 
-let opened;
-function book_() {
-  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  if (!id) throw new Error('請先執行 setup');
-  return opened || (opened = SpreadsheetApp.openById(id));
-}
+const book_ = () => SpreadsheetApp.getActiveSpreadsheet();
 const sheet_ = key => book_().getSheetByName(TABS[key][0]);
 
 function rows_(key) {
@@ -139,15 +135,22 @@ function list_() {
 
 function images_(ids) {
   const wanted = String(ids || '').split(',').slice(0, 6);
-  return { images: rows_('pictures').filter(row => row['狀態'] === LIVE && wanted.includes(String(row['編號']))).map(picture_) };
+  return { images: pictures_(rows_('pictures').filter(row => row['狀態'] === LIVE && wanted.includes(String(row['編號'])))) };
 }
 
-function picture_(row) {
-  let src = '';
-  try {
-    src = 'data:image/png;base64,' + Utilities.base64Encode(DriveApp.getFileById(row['檔案ID']).getBlob().getBytes());
-  } catch (error) { console.error(error); }
-  return { id: String(row['編號']), v: Number(row['版本']), src: src };
+// 圖片檔只有這個程式讀得到，一次把需要的幾張一起讀出來。
+function pictures_(rows) {
+  if (!rows.length) return [];
+  const token = ScriptApp.getOAuthToken();
+  const answers = UrlFetchApp.fetchAll(rows.map(row => ({
+    url: 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(row['檔案ID']) + '?alt=media',
+    headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true
+  })));
+  return rows.map((row, index) => {
+    const good = answers[index].getResponseCode() === 200;
+    if (!good) console.error('讀不到圖片 ' + row['編號'] + '：' + answers[index].getResponseCode());
+    return { id: String(row['編號']), v: Number(row['版本']), src: good ? 'data:image/png;base64,' + Utilities.base64Encode(answers[index].getContent()) : '' };
+  });
 }
 
 function add_(body) {
@@ -223,12 +226,13 @@ function hash_(value) {
 }
 
 function saveFile_(bytes, id, version) {
-  const folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
-  return folder.createFile(Utilities.newBlob(bytes, 'image/png', id + '_v' + version + '.png')).getId();
+  const name = id + '_v' + version + '.png';
+  const folder = PropertiesService.getScriptProperties().getProperty('FOLDER_ID');
+  return Drive.Files.create({ name: name, parents: [folder] }, Utilities.newBlob(bytes, 'image/png', name), { fields: 'id' }).id;
 }
 
 function trash_(file, gone) {
-  try { DriveApp.getFileById(file).setTrashed(gone); return true; } catch (error) { console.error(error); return false; }
+  try { Drive.Files.update({ trashed: gone }, file); return true; } catch (error) { console.error(error); return false; }
 }
 
 /* ---------- 圖片檢查 ---------- */
@@ -321,7 +325,7 @@ function adminState() {
 function adminImages(ids) {
   owner_();
   const wanted = (Array.isArray(ids) ? ids : []).map(String).slice(0, 6);
-  return rows_('pictures').filter(row => wanted.includes(String(row['編號']))).map(picture_);
+  return pictures_(rows_('pictures').filter(row => wanted.includes(String(row['編號']))));
 }
 
 // 檔案移到雲端硬碟垃圾桶，30 天內可在後台還原。
