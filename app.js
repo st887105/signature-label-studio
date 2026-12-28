@@ -1,13 +1,15 @@
-import { setupBatch } from './batch.js?v=1.9.0';
-import { setupCheer } from './cheer.js?v=1.9.1';
+import { setupBatch } from './batch.js?v=1.10.0';
+import { setupCheer } from './cheer.js?v=1.10.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.9.0';
 import { makeLabel } from './label.js?v=1.9.0';
-import { setupPictures } from './pictures.js?v=1.9.2';
+import { setupPictures } from './pictures.js?v=1.10.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
-import { teams, brands } from './catalog.js?v=1.9.1';
+import { teams, brands } from './catalog.js?v=1.10.0';
 
+// 相機、截圖與通訊軟體自動取的檔名。
+const CAMERA_NAME = /^(未命名圖片$|img[_\-\d]|dsc[_\-\d]|pxl_|image|screenshot|螢幕|截圖|line_|messenger|[\d\s_\-.()]+$)/i;
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
 const preview = document.getElementById('preview');
 const status = document.getElementById('status');
@@ -23,8 +25,8 @@ const [nameField, teamField, sourceField, cheerField, yearField] = fields;
 const pictures = setupPictures({ use: { center: record => teamImages.use(record), left: record => brandImages.use(record) } });
 const teamImages = setupImageChoice('team', 'logo', teams, teamField, undefined, '隊徽');
 const brandImages = setupImageChoice('brand', 'brand-logo', brands, sourceField, '一日店長', '商家／活動');
-const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, pictures, onChange: render });
 let pendingImages = 0;
+const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, pictures, onChange: render, onLoading: step => { pendingImages += step; } });
 
 // 目前編輯器的完整狀態。紀錄存的就是這份，圖庫圖片只存代號，自訂圖檔存圖片本身。
 function readState() {
@@ -94,6 +96,12 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
   let customImage = '';
   let customId = '';
   const current = document.getElementById(`${inputId}-current`);
+  const find = document.getElementById(`${key}-find`);
+  const found = document.getElementById(`${key}-found`);
+  const hidden = catalog.map(item => item.shared).filter(Boolean);
+  let preset = '';
+  let waiting = '';
+  let drawn = '';
   let presetRequest = 0;
   let uploadRequest = 0;
   let lastDefault = '';
@@ -110,17 +118,105 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
     entries.set(item.id, item);
   }
 
-  menu.addEventListener('change', () => choosePreset(true));
+  // 從選單選的就直接用在標籤上，換掉原本上傳的圖。
+  menu.addEventListener('change', () => {
+    const value = menu.value;
+    uploadRequest++;
+    input.value = '';
+    waiting = '';
+    if (value && !entries.has(value)) return void chooseUploaded(value);
+    preset = value;
+    setCustom('');
+    void choosePreset(true);
+  });
+
+  // 內建項目後面接著列出上傳的圖。名稱只當文字放進選項。
+  function drawUploaded() {
+    const all = pictures.options(kind, hidden);
+    const note = pictures.state();
+    const word = find.value.trim().toLowerCase();
+    const using = waiting || (customImage && pictures.keyOf(customImage, customId));
+    const shown = word ? all.filter(item => item.key === using || item.name.toLowerCase().includes(word)) : all;
+    find.hidden = all.length < 13 && !word;
+    found.textContent = word ? `找到 ${all.filter(item => item.name.toLowerCase().includes(word)).length} 張，請打開上方選單選。` : '';
+    const next = JSON.stringify([shown, note]);
+    if (next !== drawn) {
+      drawn = next;
+      menu.querySelectorAll('[data-uploaded]').forEach(element => element.remove());
+      const uploaded = new Map();
+      for (const item of shown) {
+        if (!uploaded.has(item.group)) {
+          const group = document.createElement('optgroup');
+          group.label = item.group;
+          group.dataset.uploaded = '';
+          uploaded.set(item.group, group);
+          menu.append(group);
+        }
+        uploaded.get(item.group).append(new Option(item.name, item.key));
+      }
+      if (note) {
+        const option = new Option(note, 'note');
+        option.disabled = true;
+        option.dataset.uploaded = '';
+        menu.append(option);
+      }
+    }
+    showChoice(using);
+  }
+
+  function showChoice(using = waiting || (customImage && pictures.keyOf(customImage, customId))) {
+    menu.value = using || (customImage ? '' : preset);
+    if (menu.selectedIndex < 0) menu.value = '';
+  }
+
+  function fill(text) {
+    const next = text.slice(0, field.maxLength);
+    if (!field.value.trim() || field.value === lastDefault) field.value = next;
+    lastDefault = next;
+  }
+
+  async function chooseUploaded(value) {
+    const request = uploadRequest;
+    const name = menu.selectedOptions[0].text;
+    presetRequest++;
+    presetImage = '';
+    preset = '';
+    link.hidden = true;
+    waiting = value;
+    setCustom('');
+    // 相機或截圖的檔名不帶進標籤文字。
+    fill(CAMERA_NAME.test(name) ? '' : name);
+    status.textContent = '圖片載入中，請稍候。';
+    render();
+    pendingImages++;
+    try {
+      const record = await pictures.take(value);
+      if (request !== uploadRequest) return;
+      waiting = '';
+      setCustom(record.image, record.id);
+      status.textContent = '';
+      render();
+    } catch (error) {
+      if (request !== uploadRequest) return;
+      waiting = '';
+      showChoice();
+      status.textContent = error.message;
+    } finally {
+      pendingImages--;
+    }
+  }
+
+  find.addEventListener('input', drawUploaded);
 
   async function choosePreset(fillText) {
     const request = ++presetRequest;
-    const entry = entries.get(menu.value);
+    const entry = entries.get(preset);
     link.hidden = !entry?.source;
     if (entry?.source) link.href = entry.source;
     presetImage = '';
     const nextDefault = entry ? (entry.text ?? defaultText ?? entry.label) : '';
-    if (fillText && (!field.value.trim() || field.value === lastDefault)) field.value = nextDefault;
-    lastDefault = nextDefault;
+    if (fillText) fill(nextDefault);
+    else lastDefault = nextDefault;
     status.textContent = '';
     render();
     if (!entry) return;
@@ -140,6 +236,7 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
   input.addEventListener('change', async () => {
     const request = ++uploadRequest;
     const file = input.files[0];
+    waiting = '';
     setCustom('');
     status.textContent = '';
     render();
@@ -171,27 +268,33 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
       setCustom('');
       render();
     });
+    showChoice();
   }
 
   // 調整去背後，正在編輯的標籤同步換圖；改名與刪除只更新說明。
   pictures.watch(record => {
-    if (!customImage) return;
-    if (record && record.id === customId) {
-      customImage = record.image;
-      render();
+    if (customImage) {
+      if (record && record.id === customId) {
+        customImage = record.image;
+        render();
+      }
+      setCustom(customImage, pictures.get(customId) ? customId : '');
     }
-    setCustom(customImage, pictures.get(customId) ? customId : '');
+    drawUploaded();
   });
+  drawUploaded();
 
   return {
     image: () => customImage || presetImage,
-    state: () => ({ preset: menu.value, custom: customImage }),
+    state: () => ({ preset, custom: customImage }),
     select(id) {
-      menu.value = id;
+      preset = id;
+      showChoice();
       void choosePreset(true);
     },
     use(record) {
       uploadRequest++;
+      waiting = '';
       input.value = '';
       setCustom(record.image, record.id);
       status.textContent = '';
@@ -200,12 +303,14 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
     restore(id, custom) {
       uploadRequest++;
       input.value = '';
+      waiting = '';
+      preset = entries.has(id) ? id : '';
       setCustom(custom, pictures.list().find(record => record.image === custom)?.id);
-      menu.value = id;
       void choosePreset(false);
     },
     clear() {
       uploadRequest++;
+      waiting = '';
       input.value = '';
       setCustom('');
     }
@@ -345,7 +450,7 @@ document.getElementById('clear-images').addEventListener('click', () => {
   render();
 });
 document.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', exportLabel));
-setupBatch(currentData, pictures);
+setupBatch(currentData, pictures, () => pendingImages > 0);
 const remember = setupHistory({ draw: drawState, restore: restoreState, download: exportState });
 showSize();
 render();

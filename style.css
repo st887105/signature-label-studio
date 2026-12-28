@@ -95,6 +95,9 @@ button.batch-small { font-size:12px; padding:4px 7px; }
 .cheer-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
 #cheer-add, #open-shared { color:#332719; background:#fffdf8; border-color:#b6a487; }
 #open-shared { margin-top:9px; }
+#team-find, #brand-find { margin-top:8px; font-size:14px; }
+.menu-found { margin:5px 0 0; }
+.menu-found:empty { display:none; }
 #cheer-panel h3 { margin:0; font-size:15px; overflow-wrap:anywhere; }
 #cheer-panel { margin-top:10px; }
 #cheer-message:empty, #history-message:empty { display:none; }

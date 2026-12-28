@@ -39,6 +39,7 @@ export function setupShared() {
   const cache = new Map();
   let pictures = [];
   let open = true;
+  let loaded = false;
 
   const send = body => ask(SHARED_URL, { method: 'POST', body: JSON.stringify({ ...body, device: device(), nickname: read('signature-label-nickname') }) });
 
@@ -51,6 +52,7 @@ export function setupShared() {
     pictures = (Array.isArray(answer.pictures) ? answer.pictures : [])
       .filter(item => typeof item?.id === 'string' && /^P[0-9a-f]{16}$/.test(item.id))
       .map(item => ({ id: item.id, v: Number(item.v), name: String(item.name).slice(0, 40), kind: String(item.kind).slice(0, 10) }));
+    loaded = true;
     // 管理者刪掉的圖，這台裝置的快取也一併清掉。
     for (const id of [...cache.keys()]) {
       if (pictures.some(item => item.id === id)) continue;
@@ -59,6 +61,7 @@ export function setupShared() {
     }
   }
 
+  const has = id => pictures.some(item => item.id === id);
   const known = item => { const saved = cache.get(item.id); return saved?.v === item.v ? saved.image : ''; };
 
   // 一次最多 6 張，已經看過的直接用快取。
@@ -77,6 +80,8 @@ export function setupShared() {
 
   async function publish({ name, kind, image }) {
     const { id, v, key } = await send({ action: 'add', name, kind, image });
+    // 清單重新讀取前就先列入，選單不用等。
+    if (!has(id)) pictures = [{ id, v: Number(v), name, kind: kind || '' }, ...pictures];
     return { id, v, key: key || '' };
   }
 
@@ -87,7 +92,7 @@ export function setupShared() {
 
   return {
     enabled, load, images, image: known, publish, update,
-    list: () => pictures, isOpen: () => open,
+    list: () => pictures, has, isLoaded: () => loaded, isOpen: () => open,
     share: { get: () => read('signature-label-share') !== 'no', set: value => write('signature-label-share', value ? 'yes' : 'no') },
     nickname: { get: () => read('signature-label-nickname'), set: value => write('signature-label-nickname', value.trim().slice(0, 20)) }
   };

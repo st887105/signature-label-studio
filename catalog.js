@@ -58,8 +58,8 @@ const cheerSquads = [
 export const cheerTeams = cheerSquads.map(([id, name, club, label, group]) => ({ id, name, club, label, group }));
 
 export const brands = [
-  // 心碎小狗：圖檔由網站主人提供，已去背。選了會帶出名稱。
-  { id: 'heartbreak-dog', label: '心碎小狗', text: '心碎小狗', group: '圖案' },
+  // 心碎小狗：圖檔由網站主人提供，已去背。選了會帶出名稱。shared 是共用圖庫裡的同一張，選單不重複列出。
+  { id: 'heartbreak-dog', label: '心碎小狗', text: '心碎小狗', group: '圖案', shared: 'P55e3997626ff4dfb' },
   {
     id: 'stancave', label: 'STANCAVE', group: '一日店長商家',
     source: 'https://www.dreammall.com.tw/brand/p/Mu0KY8OpjW07F3SX'

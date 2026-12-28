@@ -1,11 +1,11 @@
-import { cheerTeams, teams } from './catalog.js?v=1.9.1';
+import { cheerTeams, teams } from './catalog.js?v=1.10.0';
 import { newId, readAll, remove, save } from './store.js?v=1.9.0';
 
 const OWN_GROUP = '我新增的';
 const el = id => document.getElementById(id);
 
 // 應援團選單、新增／修改面板與隊徽。teamChoice 是上方的球隊隊徽選單。
-export function setupCheer({ field, teamChoice, pictures, onChange }) {
+export function setupCheer({ field, teamChoice, pictures, onChange, onLoading }) {
   const menu = el('cheer-preset');
   const panel = el('cheer-panel');
   const nameInput = el('cheer-name');
@@ -24,6 +24,8 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
   let draftPicture = '';
   let fileRequest = 0;
   let loading = false;
+  let logoRequest = 0;
+  let drawn = '';
 
   for (const team of teams) clubMenu.add(new Option(team.label, team.id));
 
@@ -33,13 +35,19 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
     const ids = new Set(cheerTeams.map(item => item.id));
     const added = saved.filter(record => !ids.has(record.id)).sort((a, b) => a.at - b.at)
       .map(record => ({ ...record, label: record.name, group: OWN_GROUP }));
-    return [...builtIn, ...added];
+    // 大家上傳的應援團圖也列進選單。這台裝置已經存成一團的不重複列。
+    const known = new Set(saved.map(record => record.id));
+    const uploaded = pictures.options('應援團').filter(item => item.group === '上傳的應援團圖' && !known.has(item.key)
+      && !saved.some(record => record.logo && pictures.keyOf(record.logo) === item.key))
+      .map(item => ({ id: item.key, name: item.name.slice(0, field.maxLength), label: item.name, club: '', group: item.group, remote: true }));
+    return [...builtIn, ...added, ...uploaded];
   }
 
   const clubName = id => teams.find(team => team.id === id)?.text;
   const selected = () => entries().find(item => item.id === menu.value);
 
   function drawMenu(value = menu.value) {
+    drawn = JSON.stringify(entries().map(item => [item.id, item.label]));
     menu.querySelectorAll('optgroup').forEach(group => group.remove());
     const groups = new Map();
     for (const item of entries()) {
@@ -58,12 +66,13 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
 
   function drawState() {
     const item = selected();
-    el('cheer-edit').hidden = !item;
+    el('cheer-edit').hidden = !item || Boolean(item.remote);
     el('cheer-edit').textContent = item?.logo ? '修改這一團' : '加上這一團的隊徽';
     el('badge-choice').hidden = !logo;
   }
 
-  function apply(item) {
+  async function apply(item) {
+    const request = ++logoRequest;
     if (item) field.value = item.name;
     else if (field.value === lastDefault) field.value = '';
     lastDefault = item?.name || '';
@@ -78,6 +87,21 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
     }
     drawState();
     onChange();
+    if (!item?.remote) return;
+    onLoading(1);
+    message.textContent = '圖片載入中，請稍候。';
+    try {
+      const { image } = await pictures.take(item.id);
+      if (request !== logoRequest) return;
+      logo = image;
+      message.textContent = '';
+      drawState();
+      onChange();
+    } catch (error) {
+      if (request === logoRequest) message.textContent = error.message;
+    } finally {
+      onLoading(-1);
+    }
   }
 
   function drawThumb() {
@@ -137,7 +161,7 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
   menu.addEventListener('change', () => {
     closePanel();
     message.textContent = '';
-    apply(selected());
+    void apply(selected());
   });
   el('cheer-add').addEventListener('click', () => openPanel());
   el('cheer-edit').addEventListener('click', () => openPanel(selected()));
@@ -200,6 +224,7 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
   pictures.watch(record => {
     if (record && record.id === draftPicture) draftLogo = record.image;
     drawLibrary();
+    if (JSON.stringify(entries().map(item => [item.id, item.label])) !== drawn) drawMenu();
   });
 
   el('cheer-save').addEventListener('click', async () => {
@@ -217,7 +242,7 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
     saved = [...saved.filter(item => item.id !== record.id), record];
     closePanel();
     drawMenu(record.id);
-    apply(selected());
+    void apply(selected());
     try {
       await save('cheer', record);
       message.textContent = `已儲存「${name}」，下次可直接從選單選。`;
@@ -238,7 +263,7 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
     saved = saved.filter(item => item.id !== id);
     closePanel();
     drawMenu();
-    apply(selected());
+    void apply(selected());
     message.textContent = builtIn ? '已恢復預設。' : `已刪除「${name}」。`;
   });
 
@@ -253,6 +278,7 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
     state: () => ({ cheerId: menu.value, cheerLogo: logo, badge: logo ? badge.value : 'team' }),
     restore(state) {
       closePanel();
+      logoRequest++;
       message.textContent = '';
       logo = state.cheerLogo;
       badge.value = state.badge;
