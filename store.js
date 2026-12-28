@@ -2,7 +2,8 @@
 // 圖片獨立一個資料庫：不必升級舊資料庫的版本，其他分頁還開著舊版網站或退回舊版時都不受影響。
 const databases = {
   'signature-label-studio': ['history', 'cheer'],
-  'signature-label-pictures': ['pictures']
+  'signature-label-pictures': ['pictures'],
+  'signature-label-shared': ['shared']
 };
 const opening = new Map();
 

@@ -1,10 +1,10 @@
-import { setupBatch } from './batch.js?v=1.8.1';
-import { setupCheer } from './cheer.js?v=1.8.0';
-import { GAS_URL } from './config.js?v=1.5.0';
+import { setupBatch } from './batch.js?v=1.9.0';
+import { setupCheer } from './cheer.js?v=1.9.0';
+import { GAS_URL } from './config.js?v=1.9.0';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
-import { setupHistory } from './history.js?v=1.8.0';
-import { makeLabel } from './label.js?v=1.8.1';
-import { setupPictures } from './pictures.js?v=1.8.0';
+import { setupHistory } from './history.js?v=1.9.0';
+import { makeLabel } from './label.js?v=1.9.0';
+import { setupPictures } from './pictures.js?v=1.9.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { teams, brands } from './catalog.js?v=1.7.0';
 
@@ -21,8 +21,8 @@ for (const { id, label, width, height } of sizes) {
 }
 const [nameField, teamField, sourceField, cheerField, yearField] = fields;
 const pictures = setupPictures({ use: { center: record => teamImages.use(record), left: record => brandImages.use(record) } });
-const teamImages = setupImageChoice('team', 'logo', teams, teamField);
-const brandImages = setupImageChoice('brand', 'brand-logo', brands, sourceField, '一日店長');
+const teamImages = setupImageChoice('team', 'logo', teams, teamField, undefined, '隊徽');
+const brandImages = setupImageChoice('brand', 'brand-logo', brands, sourceField, '一日店長', '商家／活動');
 const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, pictures, onChange: render });
 let pendingImages = 0;
 
@@ -84,7 +84,7 @@ function restoreState(state) {
   document.querySelector('.workspace').scrollIntoView({ block: 'start' });
 }
 
-function setupImageChoice(key, inputId, catalog, field, defaultText) {
+function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
   const menu = document.getElementById(`${key}-preset`);
   const input = document.getElementById(inputId);
   const link = document.getElementById(`${key}-link`);
@@ -148,7 +148,7 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
     current.hidden = false;
     current.textContent = '圖片去背中，請稍候。';
     try {
-      const record = await pictures.add(file);
+      const record = await pictures.add(file, kind);
       if (request !== uploadRequest) return;
       setCustom(record.image, record.id);
       render();

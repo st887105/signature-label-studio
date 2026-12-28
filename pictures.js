@@ -1,5 +1,7 @@
 import { analyse, bounds, cut, DEFAULT_STRENGTH } from './cutout.js?v=1.8.0';
-import { newId, readAll, remove, save } from './store.js?v=1.8.0';
+import { ADMIN_URL } from './config.js?v=1.9.0';
+import { setupShared } from './shared.js?v=1.9.0';
+import { newId, readAll, remove, save } from './store.js?v=1.9.0';
 
 const el = id => document.getElementById(id);
 const WORK_SIZE = 1000;
@@ -62,6 +64,7 @@ export function setupPictures({ use }) {
   const strength = el('cut-strength');
   const inside = el('cut-inside');
   const watchers = [];
+  const shared = setupShared();
   let records = [];
   let work = null;
   let drawing = 0;
@@ -95,7 +98,7 @@ export function setupPictures({ use }) {
     return record;
   }
 
-  async function add(file) {
+  async function add(file, kind) {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3_000_000) {
       throw new Error('請使用 3 MB 以下的 PNG、JPG 或 WebP。');
     }
@@ -110,7 +113,7 @@ export function setupPictures({ use }) {
     let original = source.toDataURL('image/png');
     if (original.length > 800_000 && analysis.kind !== 'clear') original = source.toDataURL('image/jpeg', .92);
     const same = records.find(record => record.original === original);
-    if (same) return keep({ ...same, at: Date.now() });
+    if (same) return share({ ...same, at: Date.now() }, kind);
 
     const settings = { mode: analysis.kind === 'plain' ? 'cut' : 'original', strength: DEFAULT_STRENGTH, inside: false };
     let output = build(source, analysis, settings);
@@ -120,7 +123,43 @@ export function setupPictures({ use }) {
       output = build(source, analysis, settings);
     }
     const name = (file.name || '').replace(/\.[^.]+$/, '').trim().slice(0, NAME_LENGTH) || '未命名圖片';
-    return keep({ id: newId(), at: Date.now(), name, kind: analysis.kind, original, ...settings, image: output.image });
+    return share({ id: newId(), at: Date.now(), name, kind: analysis.kind, original, ...settings, image: output.image }, kind);
+  }
+
+  // 圖先存在這台裝置就能用，共用上傳在背景進行，失敗時可再按一次。
+  async function share(record, use) {
+    const saved = await keep(record);
+    if (shared.enabled && shared.share.get() && !saved.shared) void publish(saved.id, use);
+    return saved;
+  }
+
+  async function publish(id, use) {
+    const record = get(id);
+    message.textContent = `「${record.name}」正在放進共用圖庫。`;
+    try {
+      const link = await shared.publish({ name: record.name, kind: use, image: record.image });
+      if (!get(id)) return;
+      await keep({ ...get(id), shared: link });
+      message.textContent = `「${record.name}」已放進共用圖庫，換裝置打開網站也找得到。`;
+      if (get(id).image !== record.image || get(id).name !== record.name) await refreshShared(id);
+      await loadShared();
+    } catch (error) {
+      message.textContent = `「${record.name}」已存在這台裝置，但沒有放進共用圖庫：${error.message}`;
+      drawList();
+    }
+  }
+
+  // 自己上傳的圖改名或調整去背後，共用圖庫的同一張一起更新。
+  async function refreshShared(id) {
+    const record = get(id);
+    if (!record?.shared?.key) return;
+    try {
+      await keep({ ...get(id), shared: await shared.update(record.shared, record) });
+      message.textContent = `共用圖庫的「${record.name}」也更新了。`;
+      await loadShared();
+    } catch (error) {
+      message.textContent = `這台裝置已更新，共用圖庫沒有更新：${error.message}`;
+    }
   }
 
   function button(label, action) {
@@ -167,7 +206,7 @@ export function setupPictures({ use }) {
       name.setAttribute('aria-label', '圖片名稱');
       name.addEventListener('change', () => {
         const text = name.value.trim();
-        if (text) void keep({ ...get(record.id), name: text });
+        if (text) void keep({ ...get(record.id), name: text }).then(() => refreshShared(record.id));
         else name.value = record.name;
       });
       const actions = document.createElement('div');
@@ -179,14 +218,95 @@ export function setupPictures({ use }) {
         button('下載 PNG', () => saveFile(record)),
         button('刪除', () => erase(record))
       );
-      card.append(picture(record.image, `${record.name}的縮圖`), name, actions);
+      if (shared.enabled) {
+        if (record.shared) card.append(note('已放進共用圖庫'));
+        else actions.append(button('放進共用圖庫', () => publish(record.id)));
+      }
+      card.prepend(picture(record.image, `${record.name}的縮圖`), name);
+      card.append(actions);
       list.append(card);
     }
   }
 
+  function note(text) {
+    const element = document.createElement('p');
+    element.className = 'hint';
+    element.textContent = text;
+    return element;
+  }
+
+  const sharedList = el('shared-list');
+  const sharedMessage = el('shared-message');
+  let shown = 12;
+
+  function drawShared() {
+    const word = el('shared-find').value.trim().toLowerCase();
+    const items = shared.list().filter(item => `${item.name} ${item.kind}`.toLowerCase().includes(word));
+    el('shared-find').hidden = shared.list().length < 7;
+    sharedList.replaceChildren();
+    if (!items.length) sharedList.append(note(shared.list().length ? '找不到這個名稱。' : '還沒有共用的圖片，上傳第一張試試看。'));
+    for (const item of items.slice(0, shown)) {
+      const card = document.createElement('article');
+      card.className = 'picture-item';
+      const image = document.createElement('img');
+      image.className = 'checker';
+      image.alt = `${item.name}的縮圖`;
+      image.dataset.id = item.id;
+      if (shared.image(item)) image.src = shared.image(item);
+      const title = document.createElement('strong');
+      title.textContent = item.name;
+      const actions = document.createElement('div');
+      actions.className = 'batch-actions';
+      const take = work => async () => {
+        try {
+          await shared.images([item]);
+          const picked = shared.image(item);
+          if (!picked) throw new Error('這張圖可能剛被管理者刪除，請重新整理清單。');
+          work({ id: '', name: item.name, image: picked });
+        } catch (error) {
+          sharedMessage.textContent = error.message;
+        }
+      };
+      actions.append(
+        button('放中間', take(record => choose('center', record))),
+        button('放左側', take(record => choose('left', record))),
+        button('下載 PNG', take(saveFile))
+      );
+      card.append(image, title, note(item.kind), actions);
+      sharedList.append(card);
+    }
+    el('shared-more').hidden = items.length <= shown;
+    void fillShared(items.slice(0, shown));
+  }
+
+  async function fillShared(items) {
+    try {
+      for (let i = 0; i < items.length; i += 6) {
+        await shared.images(items.slice(i, i + 6));
+        for (const image of sharedList.querySelectorAll('img:not([src])')) {
+          const item = items.find(entry => entry.id === image.dataset.id);
+          if (item && shared.image(item)) image.src = shared.image(item);
+        }
+      }
+    } catch (error) {
+      sharedMessage.textContent = `縮圖沒有載入完：${error.message}`;
+    }
+  }
+
+  async function loadShared() {
+    try {
+      await shared.load();
+      sharedMessage.textContent = shared.isOpen() ? '' : '管理者目前暫停共用上傳，已經有的圖仍可使用。';
+    } catch (error) {
+      sharedMessage.textContent = `${error.message}這台裝置的圖庫照常可用。`;
+    }
+    drawShared();
+    watchers.forEach(watcher => watcher());
+  }
+
   function choose(place, record) {
     use[place](record);
-    message.textContent = `「${record.name}」已放到標籤${place === 'center' ? '中間' : '左側'}。`;
+    (record.id ? message : sharedMessage).textContent = `「${record.name}」已放到標籤${place === 'center' ? '中間' : '左側'}。`;
   }
 
   async function erase(record) {
@@ -198,7 +318,7 @@ export function setupPictures({ use }) {
     }
     records = records.filter(item => item.id !== record.id);
     tell();
-    message.textContent = `已刪除「${record.name}」，做好的標籤不受影響。`;
+    message.textContent = `已從這台裝置刪除「${record.name}」，做好的標籤不受影響。${record.shared ? '共用圖庫的那張仍在，由管理者刪除。' : ''}`;
   }
 
   // 上傳欄位下方的現況：原圖、去背後，以及調整入口。
@@ -280,7 +400,7 @@ export function setupPictures({ use }) {
     drawWork();
     const record = { ...get(work.id), ...settings(), image: work.output };
     dialog.close();
-    void keep(record);
+    void keep(record).then(() => refreshShared(record.id));
   });
 
   // 匯入備份：同一張不重複加入，格式不對的略過。
@@ -302,6 +422,30 @@ export function setupPictures({ use }) {
     return added;
   }
 
+  el('shared').hidden = !shared.enabled;
+  if (shared.enabled) {
+    el('share-upload').checked = shared.share.get();
+    el('share-upload').addEventListener('change', event => shared.share.set(event.target.checked));
+    el('nickname').value = shared.nickname.get();
+    el('nickname').addEventListener('change', event => shared.nickname.set(event.target.value));
+    el('shared-find').addEventListener('input', () => { shown = 12; drawShared(); });
+    el('shared-more').addEventListener('click', () => { shown += 12; drawShared(); });
+    el('shared-refresh').addEventListener('click', () => {
+      sharedMessage.textContent = '讀取中，請稍候。';
+      void loadShared();
+    });
+    el('admin-link').hidden = !ADMIN_URL;
+    if (ADMIN_URL) el('admin-link').href = ADMIN_URL;
+    // 展開圖庫才連線，不拖慢開啟網站的速度。
+    const start = () => {
+      if (!el('uploads').open) return;
+      el('uploads').removeEventListener('toggle', start);
+      sharedMessage.textContent = '讀取中，請稍候。';
+      void loadShared();
+    };
+    el('uploads').addEventListener('toggle', start);
+  }
+
   drawList();
   readAll('pictures').then(saved => {
     const now = new Set(records.map(record => record.id));
@@ -313,5 +457,16 @@ export function setupPictures({ use }) {
     message.textContent = '這個瀏覽器不允許儲存，圖片只會保留到關閉頁面。';
   });
 
-  return { add, adjust, describe, get, list: sorted, merge, showCurrent, watch: watcher => watchers.push(watcher) };
+  return {
+    add, adjust, describe, get, list: sorted, merge, showCurrent,
+    // 備份不含共用圖庫的更新金鑰。
+    backup: () => sorted().map(({ shared: link, ...record }) => record),
+    sharedList: () => shared.enabled ? shared.list() : [],
+    async sharedImage(id) {
+      const item = shared.list().find(entry => entry.id === id);
+      if (item) await shared.images([item]);
+      return item ? shared.image(item) : '';
+    },
+    watch: watcher => watchers.push(watcher)
+  };
 }

@@ -150,7 +150,7 @@ function renderSource(section, colors, theme) {
       ribbon += `<g fill="#fff0ac">${star(-1)}${star(1)}</g>`;
     }
     const ink = theme === 'white' ? colors.ink : '#fff9ed';
-    ribbon += textLine(value, center, n(y + 1.22 * scale), band - (pink ? 2.3 * size : 1.7 * scale), size, ink, { outline: ink, stroke: .12 });
+    ribbon += textLine(value, center, n(y + 1.02 * scale), band - (pink ? 2.3 * size : 1.7 * scale), size, ink, { outline: ink, stroke: .12 });
     top += size * 1.63 + gap;
   }
 

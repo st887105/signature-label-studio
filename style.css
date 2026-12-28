@@ -144,3 +144,13 @@ dialog .cut-check { display:flex; align-items:flex-start; gap:8px; font-weight:4
 dialog input[type=checkbox] { flex:none; width:18px; height:18px; margin:2px 0 0; accent-color:#745425; }
 dialog .hint { margin:4px 0 0; }
 dialog .cheer-actions { margin-top:18px; }
+
+/* v1.9.0 Shared gallery */
+.uploads .cut-check { display:flex; align-items:flex-start; gap:8px; margin-top:16px; font-size:14px; line-height:1.5; }
+.uploads .cut-check input { flex:none; width:18px; height:18px; margin:2px 0 0; padding:0; accent-color:#745425; }
+#shared-message:empty { display:none; }
+#shared-find { margin-bottom:10px; font-size:14px; }
+.picture-item strong { display:block; margin:7px 0 0; font-size:13px; color:#28221c; overflow-wrap:anywhere; }
+.picture-item .hint { margin:2px 0 7px; font-size:12px; }
+#shared .cheer-actions { align-items:center; }
+#admin-link { font-size:13px; color:#745425; padding:6px 4px; }

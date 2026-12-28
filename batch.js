@@ -1,5 +1,5 @@
 import { makeWord } from './word.js?v=1.7.0';
-import { makeLabel } from './label.js?v=1.8.1';
+import { makeLabel } from './label.js?v=1.9.0';
 
 const STORAGE='signature-label-batch-v1';
 const W=75,H=18,PW=210,PH=297;
@@ -147,7 +147,7 @@ function setupBatch(getData,pictures){
   el('batch-add').addEventListener('click',()=>{items.push(normalize(current()));const d=layout();page=d.count?Math.ceil(items.length/d.count)-1:0;redraw();});
   el('batch-clear').addEventListener('click',()=>{if(items.length&&confirm('確定清空 A4 標籤清單嗎？建議先備份 JSON。')){items=[];page=0;redraw();}});
   el('batch-save').addEventListener('click',()=>{
-    const saved=pictures.list();
+    const saved=pictures.backup();
     const blob=new Blob([JSON.stringify({version:1,items,margins:opts(),pictures:saved},null,2)],{type:'application/json'});
     download(blob,'signature-label-list.json');
     el('a4-message').textContent=`已下載備份：標籤 ${items.length} 張、圖庫圖片 ${saved.length} 張（${(blob.size/1e6).toFixed(1)} MB）。`;

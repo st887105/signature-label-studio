@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<style>
+:root { color-scheme:light; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; color:#28221c; background:#f8f5ee; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; font-size:16px; line-height:1.5; }
+.wrap { width:min(1120px,calc(100% - 32px)); margin-inline:auto; }
+header { position:sticky; top:0; z-index:2; background:#211c17; color:#f8eedb; border-bottom:3px solid #b89253; }
+header .wrap { min-height:58px; padding:8px 0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+h1 { margin:0; font-size:18px; }
+.switch { display:flex; align-items:center; gap:9px; font-size:15px; cursor:pointer; }
+.switch input { width:22px; height:22px; accent-color:#c99a4b; }
+nav { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 12px; }
+button { font:inherit; font-size:15px; min-height:40px; padding:7px 14px; color:#332719; background:#fffdf8; border:1px solid #b6a487; border-radius:8px; cursor:pointer; }
+button:hover { filter:brightness(.95); }
+button:disabled { opacity:.55; cursor:default; }
+nav button[aria-pressed=true] { background:#3c2b1e; border-color:#3c2b1e; color:#fff8ec; }
+.danger { color:#a3261b; border-color:#cf9a93; }
+.danger.solid { color:#fff; background:#a3261b; border-color:#a3261b; }
+.tools { display:flex; flex-wrap:wrap; gap:9px; align-items:center; margin-bottom:14px; }
+.tools input { flex:1 1 220px; min-width:0; font:inherit; padding:8px 11px; border:1px solid #c9bba5; border-radius:8px; background:#fff; color:inherit; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+.card { min-width:0; padding:12px; background:#fffdf8; border:1px solid #e3d6be; border-radius:11px; }
+.card.on { border-color:#745425; box-shadow:0 0 0 2px #745425; }
+.card label { display:flex; gap:9px; align-items:flex-start; font-weight:700; overflow-wrap:anywhere; cursor:pointer; }
+.card input { flex:none; width:19px; height:19px; margin:2px 0 0; accent-color:#745425; }
+.pic { display:block; width:100%; height:130px; margin:9px 0; padding:6px; object-fit:contain; border-radius:7px; background:#fff conic-gradient(#ddd4c5 25%,#0000 0 50%,#ddd4c5 0 75%,#0000 0) 0 0/16px 16px; }
+.card p { margin:0 0 3px; font-size:14px; color:#5d5141; overflow-wrap:anywhere; }
+.card button { margin-top:8px; }
+.log { list-style:none; margin:0; padding:0; background:#fffdf8; border:1px solid #e3d6be; border-radius:11px; }
+.log li { display:grid; grid-template-columns:150px 80px minmax(0,1fr) minmax(0,1fr); gap:4px 12px; padding:10px 13px; border-bottom:1px solid #eee4d2; font-size:15px; overflow-wrap:anywhere; }
+.log li:last-child { border:0; }
+.log span:last-child { color:#5d5141; }
+#message { min-height:24px; margin:0 0 6px; font-size:15px; }
+.empty { color:#5d5141; }
+footer { margin:26px 0 36px; font-size:14px; color:#5d5141; }
+footer a { color:#745425; }
+dialog { width:min(430px,calc(100% - 28px)); padding:20px; border:1px solid #cbb994; border-radius:14px; background:#fffdf8; color:inherit; }
+dialog::backdrop { background:#1b1510a8; }
+dialog p { margin:0 0 16px; overflow-wrap:anywhere; }
+dialog div { display:flex; gap:9px; }
+@media (max-width:620px) { .log li { grid-template-columns:1fr auto; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .card { padding:9px; } .pic { height:104px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>管理者後台：共用圖庫</h1><label class="switch"><input type="checkbox" id="open" disabled> <span id="open-text">讀取中</span></label></div></header>
+<main class="wrap">
+  <nav aria-label="檢視"><button type="button" data-tab="live">使用中</button><button type="button" data-tab="gone">已刪除</button><button type="button" data-tab="log">上傳與操作紀錄</button></nav>
+  <p id="message" role="status">讀取中，請稍候。</p>
+  <div class="tools" id="tools"><input id="find" type="search" placeholder="搜尋名稱、暱稱或裝置代號" aria-label="搜尋"><button type="button" id="remove" class="danger" disabled>刪除勾選的圖片</button><button type="button" id="reload">重新整理</button></div>
+  <div id="list"></div>
+  <footer><p>裝置代號只能分辨是哪一台裝置的瀏覽器，不代表是誰。刪除的圖會移到雲端硬碟垃圾桶，30 天內可以還原。</p><p><a id="sheet" target="_blank" rel="noopener">開啟紀錄試算表</a></p></footer>
+</main>
+<dialog id="ask"><p id="ask-text"></p><div><button type="button" id="ask-yes" class="danger solid">刪除</button><button type="button" id="ask-no">取消</button></div></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const call = (name, ...values) => new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...values));
+const images = new Map();
+const picked = new Set();
+let state = null, tab = 'live', shown = 24, loading = false;
+
+function make(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function button(text, action, className) {
+  const element = make('button', text, className);
+  element.type = 'button';
+  element.addEventListener('click', action);
+  return element;
+}
+async function run(text, work) {
+  $('message').textContent = text;
+  document.querySelectorAll('button,#open').forEach(item => { item.disabled = true; });
+  try { state = await work(); $('message').textContent = ''; }
+  catch (error) { $('message').textContent = '沒有完成：' + (error.message || '請重新整理再試。'); }
+  document.querySelectorAll('button,#open').forEach(item => { item.disabled = false; });
+  draw();
+}
+function matches(item) {
+  const text = $('find').value.trim().toLowerCase();
+  return !text || [item.name, item.nickname, item.device, item.kind, item.action].join(' ').toLowerCase().includes(text);
+}
+function draw() {
+  if (!state) return;
+  document.querySelectorAll('[data-tab]').forEach(item => item.setAttribute('aria-pressed', item.dataset.tab === tab));
+  document.querySelector('[data-tab=live]').textContent = `使用中（${state.live.length}）`;
+  document.querySelector('[data-tab=gone]').textContent = `已刪除（${state.gone.length}）`;
+  $('open').checked = state.open;
+  $('open-text').textContent = state.open ? '開放上傳' : '已暫停上傳';
+  $('sheet').href = state.sheet;
+  for (const id of picked) if (!state.live.some(item => item.id === id)) picked.delete(id);
+  $('remove').hidden = tab !== 'live';
+  $('remove').disabled = !picked.size;
+  $('remove').textContent = picked.size ? `刪除勾選的 ${picked.size} 張` : '刪除勾選的圖片';
+  const items = state[tab].filter(matches);
+  const list = $('list');
+  list.replaceChildren();
+  if (!items.length) return list.append(make('p', '沒有資料。', 'empty'));
+  if (tab === 'log') {
+    const log = make('ul', undefined, 'log');
+    for (const item of items) {
+      const row = make('li');
+      row.append(make('span', item.time), make('strong', item.action), make('span', item.name), make('span', [item.nickname, item.device].filter(Boolean).join('，')));
+      log.append(row);
+    }
+    return list.append(log);
+  }
+  const grid = make('div', undefined, 'grid');
+  for (const item of items.slice(0, shown)) grid.append(card(item));
+  list.append(grid);
+  if (items.length > shown) list.append(button('顯示更多', () => { shown += 24; draw(); }));
+  void loadImages();
+}
+function card(item) {
+  const element = make('article', undefined, 'card' + (picked.has(item.id) ? ' on' : ''));
+  const title = make('label');
+  if (item.live) {
+    const box = make('input');
+    box.type = 'checkbox';
+    box.checked = picked.has(item.id);
+    box.addEventListener('change', () => { if (box.checked) picked.add(item.id); else picked.delete(item.id); draw(); });
+    title.append(box);
+  }
+  title.append(make('span', item.name));
+  const picture = make('img', undefined, 'pic');
+  picture.alt = item.name;
+  picture.dataset.id = item.id;
+  picture.dataset.v = item.v;
+  const saved = images.get(item.id + ':' + item.v);
+  if (saved) picture.src = saved;
+  element.append(title, picture, make('p', `${item.kind}，${item.size}`), make('p', '上傳：' + item.time),
+    make('p', '裝置：' + item.device + (item.nickname ? `（${item.nickname}）` : '')));
+  if (item.live) element.append(button('刪除', () => remove([item.id]), 'danger'));
+  else element.append(make('p', '刪除：' + item.changed), button('還原', () => run('還原中，請稍候。', () => call('adminRestore', item.id))));
+  return element;
+}
+async function loadImages() {
+  if (loading) return;
+  loading = true;
+  try {
+    for (;;) {
+      const waiting = [...document.querySelectorAll('.pic')].filter(item => !images.has(item.dataset.id + ':' + item.dataset.v));
+      if (!waiting.length) break;
+      const some = waiting.slice(0, 6);
+      const found = await call('adminImages', some.map(item => item.dataset.id));
+      for (const item of some) images.set(item.dataset.id + ':' + item.dataset.v, '');
+      for (const item of found) images.set(item.id + ':' + item.v, item.src);
+      document.querySelectorAll('.pic').forEach(item => { const src = images.get(item.dataset.id + ':' + item.dataset.v); if (src && item.getAttribute('src') !== src) item.src = src; });
+    }
+  } catch (error) { $('message').textContent = '縮圖沒有載入，可按「重新整理」再試。'; }
+  loading = false;
+}
+function remove(ids) {
+  const names = state.live.filter(item => ids.includes(item.id)).map(item => item.name);
+  $('ask-text').textContent = names.length === 1 ? `確定刪除「${names[0]}」嗎？其他人就不能再使用這張圖。` : `確定刪除這 ${names.length} 張圖嗎？其他人就不能再使用。`;
+  $('ask-yes').onclick = () => { $('ask').close(); void run('刪除中，請稍候。', () => call('adminDelete', ids)); };
+  $('ask').showModal();
+}
+$('ask-no').addEventListener('click', () => $('ask').close());
+$('remove').addEventListener('click', () => remove([...picked]));
+$('reload').addEventListener('click', () => run('讀取中，請稍候。', () => call('adminState')));
+$('find').addEventListener('input', () => { shown = 24; draw(); });
+$('open').addEventListener('change', () => run('儲存中，請稍候。', () => call('adminOpen', $('open').checked)));
+document.querySelectorAll('[data-tab]').forEach(item => item.addEventListener('click', () => { tab = item.dataset.tab; shown = 24; draw(); }));
+run('讀取中，請稍候。', () => call('adminState'));
+</script>
+</body>
+</html>

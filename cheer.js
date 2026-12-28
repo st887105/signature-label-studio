@@ -1,5 +1,5 @@
 import { cheerTeams, teams } from './catalog.js?v=1.7.0';
-import { newId, readAll, remove, save } from './store.js?v=1.8.0';
+import { newId, readAll, remove, save } from './store.js?v=1.9.0';
 
 const OWN_GROUP = '我新增的';
 const el = id => document.getElementById(id);
@@ -92,7 +92,14 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
 
   function drawLibrary() {
     library.replaceChildren(new Option('不使用', ''), ...pictures.list().map(record => new Option(record.name, record.id)));
-    el('cheer-library').hidden = !pictures.list().length;
+    const others = pictures.sharedList();
+    if (others.length) {
+      const group = document.createElement('optgroup');
+      group.label = '共用圖庫';
+      group.append(...others.map(item => new Option(item.name, `shared:${item.id}`)));
+      library.append(group);
+    }
+    el('cheer-library').hidden = !pictures.list().length && !others.length;
     drawThumb();
   }
 
@@ -153,7 +160,7 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
     loading = true;
     message.textContent = '圖片去背中，請稍候。';
     try {
-      const record = await pictures.add(file);
+      const record = await pictures.add(file, '應援團');
       if (request !== fileRequest) return;
       usePicture(record);
       message.textContent = pictures.describe(record);
@@ -166,13 +173,25 @@ export function setupCheer({ field, teamChoice, pictures, onChange }) {
     }
   });
 
-  library.addEventListener('change', () => {
-    fileRequest++;
+  library.addEventListener('change', async () => {
+    const request = ++fileRequest;
     loading = false;
     fileInput.value = '';
     message.textContent = '';
     const record = pictures.get(library.value);
     if (record) return usePicture(record);
+    if (library.value.startsWith('shared:')) {
+      const choice = library.value;
+      loading = true;
+      message.textContent = '圖片載入中，請稍候。';
+      let image = '';
+      try { image = await pictures.sharedImage(choice.slice(7)); } catch (error) { console.error(error); }
+      if (request !== fileRequest) return;
+      loading = false;
+      message.textContent = image ? '' : '這張圖沒有載入，請再選一次。';
+      if (image) usePicture({ id: choice, image });
+      return;
+    }
     draftPicture = '';
     draftLogo = '';
     drawThumb();
