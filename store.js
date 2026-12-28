@@ -36,18 +36,24 @@ export const readAll = store => run(store, 'readonly', records => records.getAll
 export const save = (store, record) => run(store, 'readwrite', records => records.put(record));
 export const remove = (store, id) => run(store, 'readwrite', records => records.delete(id));
 
-// 新增、去除重複與淘汰最舊一筆在同一個交易完成；空間不足時整批取消，舊紀錄不受影響。
-export function saveRecent(record, limit, isSame) {
+// 一次加入一筆或多筆（由舊到新）。新增、去除重複與淘汰最舊的在同一個交易完成；空間不足時整批取消，舊紀錄不受影響。
+export function saveRecent(added, limit, isSame) {
   return run('history', 'readwrite', records => {
-    records.put(record);
+    added.forEach(record => records.put(record));
     const all = records.getAll();
-    all.onsuccess = () => keepRecent(all.result, record, limit, isSame).dropped
-      .forEach(old => records.delete(old.id));
+    all.onsuccess = () => {
+      const kept = new Set(keepRecent(all.result, added, limit, isSame).map(record => record.id));
+      all.result.forEach(old => { if (!kept.has(old.id)) records.delete(old.id); });
+    };
   });
 }
 
-export function keepRecent(records, record, limit, isSame) {
-  const others = records.filter(old => old.id !== record.id);
-  const kept = [record, ...others.filter(old => !isSame(old)).sort((a, b) => b.at - a.at)].slice(0, limit);
-  return { kept, dropped: others.filter(old => !kept.includes(old)) };
+// 新的排前面，內容相同的只留最新一筆。
+export function keepRecent(records, added, limit, isSame) {
+  const ids = new Set(added.map(record => record.id));
+  const kept = [];
+  for (const record of [...[...added].reverse(), ...records.filter(old => !ids.has(old.id)).sort((a, b) => b.at - a.at)]) {
+    if (kept.length < limit && !kept.some(newer => isSame(newer, record))) kept.push(record);
+  }
+  return kept;
 }

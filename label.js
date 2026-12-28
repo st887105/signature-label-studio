@@ -76,23 +76,35 @@ function aspect(href) {
   return (view.getUint32(16) / view.getUint32(20)) || 1;
 }
 
+// 粉金版短文字的緞帶兩側放星星；長文字把空間留給字。
+const hasStars = (value, pink) => pink && [...value].length <= 6;
+
 // 決定圖、緞帶與年份的大小：先依圖形分配高度，被寬度卡住的一方把空間讓給另一方。
-function fitSource({ value, year, logo }, width, stars) {
+function fitSource({ value, year, logo }, width, pink) {
   const room = Math.min(44, width - 2.15);
-  const ratio = aspect(logo);
+  const ratio = logo ? aspect(logo) : 0;
   const wide = Math.min(1, Math.max(0, (ratio - 1.2) / 2.4));
-  const gap = .45;
+  const gap = logo ? .45 : .8;
   // 每 1 mm 字級佔的高度：緞帶含弧度 1.63，年份 0.88。
   const unit = (value ? 1.63 : 0) + (year ? (value ? .88 : .74) : 0);
   if (!unit) {
     const height = Math.min(11.6, room / ratio);
     return { logoWidth: height * ratio, logoHeight: height, gap };
   }
+  const largest = logo ? 5 : 5.6;
+  const most = value
+    ? Math.min(largest, hasStars(value, pink) ? room / (textWidth(value) + 2.35) : room / (textWidth(value) + 1.1))
+    : Math.min(largest, (room - 1) / textWidth(year, true));
+  if (!logo) {
+    // 沒有圖：緞帶盡量撐滿寬度，剩下的高度給年份。
+    const space = usable - (year ? gap : 0);
+    const size = Math.min(most, space / (1.63 + (year ? .88 : 0)));
+    const widest = pink ? room / 6.2 : (room - 1) / (textWidth(year || '0', true));
+    const yearSize = year ? Math.min(widest, Math.max(size * 1.19, 4.6), (space - size * 1.63) / .74) : 0;
+    return { logoWidth: 0, logoHeight: 0, gap, size, yearSize, room };
+  }
   const space = usable - gap * ((value ? 1 : 0) + (year ? 1 : 0));
   const share = value && year ? .42 - .035 * wide : value ? .58 - .1 * wide : .68 - .06 * wide;
-  const most = value
-    ? Math.min(5, stars ? room / (textWidth(value) + 2.35) : (room - 2) / textWidth(value))
-    : Math.min(5, (room - 1) / textWidth(year, true));
   let logoHeight = Math.min(share * space, room / ratio);
   const size = Math.min(most, (space - logoHeight) / unit);
   // 活動名稱很長、字被縮小時，年份仍保留看得清楚的大小。
@@ -101,56 +113,72 @@ function fitSource({ value, year, logo }, width, stars) {
   return { logoWidth: logoHeight * ratio, logoHeight, gap, size, yearSize, room };
 }
 
+const graphemes = value => typeof Intl.Segmenter === 'function'
+  ? [...new Intl.Segmenter('zh-Hant', { granularity: 'grapheme' }).segment(value)].map(part => part.segment)
+  : [...value];
+
+// 沿著緞帶的弧線逐字擺放並跟著轉角度。不用 textPath，預覽、PNG、PDF、Word 畫出來才會一致。
+// 弧線是拋物線：中央在 (center, middle)，左右兩端往下 sag，全寬 band。
+function arcText(value, center, middle, band, sag, size, fill) {
+  const curve = 4 * sag / (band * band);
+  const total = textWidth(value) * size;
+  let before = '';
+  return graphemes(value).map(glyph => {
+    const from = textWidth(before) * size;
+    before += glyph;
+    const along = (from + textWidth(before) * size) / 2 - total / 2;
+    let x = along;
+    for (let i = 0; i < 4; i++) x = along / Math.sqrt(1 + (2 * curve * x) ** 2 / 3);
+    if (!glyph.trim()) return '';
+    const turn = Math.atan(2 * curve * x) * 180 / Math.PI;
+    return `<text transform="translate(${(center + x).toFixed(3)} ${(middle + curve * x * x).toFixed(3)}) rotate(${turn.toFixed(2)})" x="0" y="0" dominant-baseline="central" text-anchor="middle" font-size="${size.toFixed(3)}" font-weight="900" font-family="${font}" fill="${fill}" stroke="${fill}" stroke-width=".12" stroke-linejoin="round" paint-order="stroke">${escapeXml(glyph)}</text>`;
+  }).join('');
+}
+
 function renderSource(section, colors, theme) {
   const { value, start, width, logo, year, brandId } = section;
   const center = start + width / 2;
-  if (!logo) {
-    // 只有文字時同樣依格子放大，年份約為活動名稱的四分之三。
-    const lines = [year && { text: year, ratio: value ? .77 : 1, italic: true }, value && { text: value, ratio: 1 }].filter(Boolean);
-    const most = Math.min(lines.length > 1 ? 6.4 : 7.6, ...lines.map(line => (width - 3.6) / textWidth(line.text, line.italic) / line.ratio));
-    const heights = lines.map(line => most * line.ratio * .86);
-    const gap = lines.length > 1 ? 1.5 : 0;
-    let top = 9 - (heights.reduce((sum, height) => sum + height, 0) + gap) / 2;
-    return lines.map((line, i) => {
-      const y = top + heights[i] / 2;
-      top += heights[i] + gap;
-      return textLine(line.text, center, y.toFixed(2), width - 3.5, most * line.ratio, colors.ink, { italic: Boolean(line.italic) });
-    }).join('');
-  }
+  if (!logo && !value) return textLine(year, center, 9, width - 3.5, Math.min(7.6, (width - 3.6) / textWidth(year, true)), colors.ink, { italic: true });
 
   const pink = theme === 'pink';
-  const { logoWidth, logoHeight, gap, size = 0, yearSize = 0, room } = fitSource(section, width, pink && value);
+  const { logoWidth, logoHeight, gap, size = 0, yearSize = 0, room } = fitSource(section, width, pink);
   const scale = size / 2.9;
-  const total = logoHeight + (value ? gap + size * 1.63 : 0) + (year ? gap + yearSize * .74 : 0);
+  const total = (logo ? logoHeight : 0) + (value ? (logo ? gap : 0) + size * 1.63 : 0) + (year ? gap + yearSize * .74 : 0);
   let top = 9 - total / 2;
 
-  // STANCAVE 原檔是白底深灰字：粉金版反白放深色牌，其他版型放圓角白牌，深色底才讀得清楚。
-  const plate = brandId === 'stancave';
-  const reverse = plate && pink;
-  const inset = plate ? logoHeight * (reverse ? .08 : .04) : 0;
-  const x = center - logoWidth / 2;
-  const box = plate
-    ? `<rect x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${logoWidth.toFixed(2)}" height="${logoHeight.toFixed(2)}" rx="${(logoHeight * (reverse ? .46 : .2)).toFixed(2)}" fill="${reverse ? '#201223' : '#ffffff'}" stroke="${reverse ? '#fff6e8' : theme === 'white' ? 'none' : '#fbd379'}" stroke-width=".35"/>`
-    : '';
-  const badge = `<image class="brand-badge" href="${logo}" x="${(x + inset * 1.6).toFixed(2)}" y="${(top + inset).toFixed(2)}" width="${(logoWidth - inset * 3.2).toFixed(2)}" height="${(logoHeight - inset * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${reverse ? ' filter="url(#reverse-wordmark)"' : ''}/>`;
-  top += logoHeight + gap;
+  let picture = '';
+  if (logo) {
+    // STANCAVE 原檔是白底深灰字：粉金版反白放深色牌，其他版型放圓角白牌，深色底才讀得清楚。
+    const plate = brandId === 'stancave';
+    const reverse = plate && pink;
+    const inset = plate ? logoHeight * (reverse ? .08 : .04) : 0;
+    const x = center - logoWidth / 2;
+    if (plate) picture = `<rect x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${logoWidth.toFixed(2)}" height="${logoHeight.toFixed(2)}" rx="${(logoHeight * (reverse ? .46 : .2)).toFixed(2)}" fill="${reverse ? '#201223' : '#ffffff'}" stroke="${reverse ? '#fff6e8' : theme === 'white' ? 'none' : '#fbd379'}" stroke-width=".35"/>`;
+    picture += `<image class="brand-badge" href="${logo}" x="${(x + inset * 1.6).toFixed(2)}" y="${(top + inset).toFixed(2)}" width="${(logoWidth - inset * 3.2).toFixed(2)}" height="${(logoHeight - inset * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${reverse ? ' filter="url(#reverse-wordmark)"' : ''}/>`;
+    top += logoHeight + gap;
+  }
 
   let ribbon = '';
   if (value) {
     // 緞帶寬度跟著文字，左右留白隨字級放大。
-    const band = Math.min(room, textWidth(value) * size + size * (pink ? 2.9 : 2.6));
+    const stars = hasStars(value, pink);
+    const band = Math.min(room, textWidth(value) * size + size * (stars ? 2.9 : 2.2));
     const half = band / 2;
     const left = center - half;
     const y = top + .95 * scale;
     const n = number => number.toFixed(2);
-    ribbon = `<path d="M${n(left)} ${n(y)}q${n(half)} ${n(-1.9 * scale)} ${n(band)} 0l${n(-.62 * scale)} ${n(1.85 * scale)} ${n(.62 * scale)} ${n(1.93 * scale)}q${n(-half)} ${n(-1.68 * scale)} ${n(-band)} 0l${n(.62 * scale)} ${n(-1.93 * scale)}Z" fill="${pink ? '#a02465' : theme === 'white' ? '#f1e5cf' : colors.outline}" stroke="#fbd379" stroke-width=".35"/>`;
-    if (pink) {
+    ribbon = `<path class="event-ribbon" d="M${n(left)} ${n(y)}q${n(half)} ${n(-1.9 * scale)} ${n(band)} 0l${n(-.62 * scale)} ${n(1.85 * scale)} ${n(.62 * scale)} ${n(1.93 * scale)}q${n(-half)} ${n(-1.68 * scale)} ${n(-band)} 0l${n(.62 * scale)} ${n(-1.93 * scale)}Z" fill="${pink ? '#a02465' : theme === 'white' ? '#f1e5cf' : colors.outline}" stroke="#fbd379" stroke-width=".35"/>`;
+    // 緞帶上下緣的中線。
+    const middle = y + 1.02 * scale;
+    const sag = .895 * scale;
+    if (stars) {
       const away = half - 2.1 * scale;
-      const star = side => `<path d="M0-.85l.25.55.6.06-.45.4.12.6L0 .44l-.52.32.12-.6-.45-.4.6-.06Z" transform="translate(${n(center + side * away)} ${n(y + 1.22 * scale)}) scale(${n(scale)})"/>`;
+      const drop = 4 * sag * (away / band) ** 2;
+      const turn = Math.atan(8 * sag * away / (band * band)) * 180 / Math.PI;
+      const star = side => `<path d="M0-.85l.25.55.6.06-.45.4.12.6L0 .44l-.52.32.12-.6-.45-.4.6-.06Z" transform="translate(${n(center + side * away)} ${n(middle + drop)}) rotate(${n(side * turn)}) scale(${n(scale)})"/>`;
       ribbon += `<g fill="#fff0ac">${star(-1)}${star(1)}</g>`;
     }
-    const ink = theme === 'white' ? colors.ink : '#fff9ed';
-    ribbon += textLine(value, center, n(y + 1.02 * scale), band - (pink ? 2.3 * size : 1.7 * scale), size, ink, { outline: ink, stroke: .12 });
+    ribbon += arcText(value, center, middle, band, sag, size, theme === 'white' ? colors.ink : '#fff9ed');
     top += size * 1.63 + gap;
   }
 
@@ -160,11 +188,11 @@ function renderSource(section, colors, theme) {
     date = textLine(year, center, y.toFixed(2), room - 1, yearSize, colors.ink, { outline: colors.ink, stroke: .12, italic: true });
     if (pink) {
       const grow = yearSize / 3.45;
-      const away = Math.min(textWidth(year, true) * yearSize / 2 + 2.9 * grow, room / 2 - 2.5 * grow);
+      const away = Math.min(textWidth(year, true) * yearSize / 2 + 2.9 * grow, room / 2 - 3.55 * grow);
       date += `<g fill="#fbc454" stroke="#a95d1b" stroke-width=".12"><path id="year-laurel" transform="translate(${(center - away).toFixed(2)} ${(y + .9 * grow).toFixed(2)}) scale(${grow.toFixed(3)})" d="M.8.55Q-1.9.55-2.45-2.1l.38-.1Q-1.66-.26.8.33ZM-1.63-.3q-1.27.15-1.66-.9 1.07-.2 1.66.9Zm-.6-1.03q-1.17-.22-1.3-1.3 1.13.09 1.3 1.3ZM-.6.32Q-1.93.4-2.57-.26-1.38-.52-.6.32Z"/><use href="#year-laurel" transform="translate(${center * 2} 0) scale(-1 1)"/></g>`;
     }
   }
-  return box + badge + ribbon + date;
+  return picture + ribbon + date;
 }
 
 function renderTeam(section, colors, theme) {
@@ -189,13 +217,31 @@ function renderTeam(section, colors, theme) {
   return badge + text;
 }
 
+const isLatin = value => /^[\x20-\x7e]+$/u.test(value);
+const nameSize = (value, pink) => isLatin(value) ? (pink ? 12 : 10.65) : (pink ? 12.6 : 10.3);
+
+// 姓名短、格子有空位時，把多的寬度讓給活動名稱，姓名大小不變。
+function shareWidth(layout, pink) {
+  const source = layout.find(section => section.type === 'source' && section.value);
+  const name = layout.find(section => section.type === 'name');
+  if (!source || !name) return;
+  measure.font = `${isLatin(name.value) ? 'italic' : 'normal'} 900 100px ${isLatin(name.value) ? latinNameFont : font}`;
+  const spare = name.width - measure.measureText(name.value).width / 100 * nameSize(name.value, pink) - (pink ? 4.6 : 4.3);
+  const wanted = 3 * (textWidth(source.value) + 1.1) + 2.15 - source.width;
+  const extra = Math.min(spare, wanted, 5);
+  if (extra <= 0) return;
+  source.width += extra;
+  name.width -= extra;
+  layout.forEach(section => { if (section !== source) section.start += extra; });
+}
+
 function renderSection(section, colors, theme) {
   const { type, value, start, width } = section;
   if (type === 'source') return renderSource(section, colors, theme);
   if (type === 'team') return renderTeam(section, colors, theme);
-  const latin = /^[\x20-\x7e]+$/u.test(value);
+  const latin = isLatin(value);
   const available = width - (theme === 'pink' ? 3.15 : 3.9);
-  return textLine(value, start + width / 2, 8.95, available, theme === 'pink' ? (latin ? 12.0 : 12.6) : (latin ? 10.65 : 10.3), colors.name, {
+  return textLine(value, start + width / 2, 8.95, available, nameSize(value, theme === 'pink'), colors.name, {
     outline: theme === 'pink' ? '#d50651' : colors.outline,
     italic: latin,
     stroke: latin ? .72 : .24,
@@ -214,6 +260,7 @@ export function makeLabel(data) {
     let left = 3.7;
     layout.forEach((part, index) => { part.start = left; part.width = widths[index]; left += widths[index]; });
   }
+  shareWidth(layout, data.theme === 'pink');
   const rules = layout.slice(1).map(({ start }) =>
     `<path d="M${start + .75} 2.95l-1.3 12.1" fill="none" stroke="${colors.divider}" stroke-width=".23"/>`).join('');
   const name = layout.find(section => section.type === 'name');

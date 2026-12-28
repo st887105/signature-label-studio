@@ -1,10 +1,10 @@
-import { setupBatch } from './batch.js?v=1.10.0';
-import { setupCheer } from './cheer.js?v=1.10.1';
+import { setupBatch, toItem } from './batch.js?v=1.11.0';
+import { setupCheer } from './cheer.js?v=1.11.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
-import { setupHistory } from './history.js?v=1.9.0';
-import { makeLabel } from './label.js?v=1.9.0';
-import { setupPictures } from './pictures.js?v=1.10.1';
+import { setupHistory } from './history.js?v=1.11.0';
+import { makeLabel } from './label.js?v=1.11.0';
+import { setupPictures } from './pictures.js?v=1.11.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { teams, brands } from './catalog.js?v=1.10.0';
 
@@ -59,13 +59,40 @@ function labelData(state, teamImage, brandImage) {
 
 const currentData = () => labelData(readState(), teamImages.image(), brandImages.image());
 
-async function drawState(state) {
+async function stateLabel(state) {
   const [teamImage, brandImage] = await Promise.all([
     state.teamCustom || (state.teamPreset && presetData(state.teamPreset)),
     state.brandCustom || (state.brandPreset && presetData(state.brandPreset))
   ]);
-  return makeLabel(labelData(state, teamImage, brandImage));
+  return labelData(state, teamImage, brandImage);
 }
+
+const drawState = async state => makeLabel(await stateLabel(state));
+
+// 標籤內容的代碼：印出來一樣的標籤，不管從哪個選單選的，代碼都相同。
+function contentKey(label, size) {
+  let a = 0x9e3779b9;
+  let b = 0x41c6ce57;
+  for (const char of JSON.stringify([toItem(label), size])) {
+    a = Math.imul(a ^ char.charCodeAt(0), 2654435761);
+    b = Math.imul(b ^ char.charCodeAt(0), 1597334677);
+  }
+  return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+}
+
+// A4 清單存的是成品資料，換回編輯器看得懂的狀態：圖片當成自訂圖，內建商家圖保留選項。
+function listed(item) {
+  return {
+    name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
+    teamPreset: '', teamCustom: item.logo,
+    brandPreset: item.brandId, brandCustom: item.brandId ? '' : item.brandLogo,
+    cheerId: '', cheerLogo: item.cheerLogo,
+    badge: !item.cheerLogo ? 'team' : item.logo ? 'both' : 'cheer',
+    theme: item.theme, size: 'm'
+  };
+}
+
+const recordItems = (items, format) => remember.add(items.map(item => ({ plain: true, state: listed(item), format, key: contentKey(item, 'm') })));
 
 function restoreState(state) {
   nameField.value = state.name;
@@ -434,7 +461,8 @@ async function exportLabel(event) {
     return;
   }
   const state = readState();
-  if (await exportState(state, type, button)) await remember(state, type);
+  if (!await exportState(state, type, button)) return;
+  await remember.add([{ state, format: type, key: contentKey(await stateLabel(state), state.size) }]);
 }
 
 fields.forEach(field => field.addEventListener('input', render));
@@ -447,8 +475,26 @@ document.getElementById('clear-images').addEventListener('click', () => {
   render();
 });
 document.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', exportLabel));
-setupBatch(currentData, pictures, () => pendingImages > 0);
 const remember = setupHistory({ draw: drawState, restore: restoreState, download: exportState });
+const list = setupBatch(currentData, pictures, {
+  isLoading: () => pendingImages > 0,
+  onAdd: item => remember.add([{ state: { ...readState(), size: 'm' }, format: 'a4', key: contentKey(item, 'm') }]),
+  onPrint: (items, format) => recordItems(items, `a4-${format}`)
+});
+void bringOldList();
+
+// 之前加入 A4 清單的標籤沒有留下紀錄：第一次開啟新版且紀錄是空的時，補上清單最後 10 張。
+async function bringOldList() {
+  const done = 'signature-label-history-from-list';
+  try {
+    if (localStorage.getItem(done)) return;
+    await remember.ready;
+    if (!remember.count() && list.length) await recordItems(list, 'a4-before');
+    localStorage.setItem(done, 'yes');
+  } catch (error) {
+    console.error(error);
+  }
+}
 showSize();
 render();
 void loadThemes();

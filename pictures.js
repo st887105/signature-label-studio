@@ -1,7 +1,7 @@
 import { analyse, bounds, cut, DEFAULT_STRENGTH } from './cutout.js?v=1.8.0';
 import { ADMIN_URL } from './config.js?v=1.9.1';
-import { setupShared } from './shared.js?v=1.10.0';
-import { newId, readAll, remove, save } from './store.js?v=1.9.0';
+import { setupShared } from './shared.js?v=1.11.0';
+import { newId, readAll, remove, save } from './store.js?v=1.11.0';
 
 const el = id => document.getElementById(id);
 const WORK_SIZE = 1000;
@@ -319,6 +319,8 @@ export function setupPictures({ use }) {
       failed = true;
       sharedMessage.textContent = `${error.message}這台裝置的圖庫照常可用。`;
     }
+    // 先在背景載入最新 6 張，從選單選的時候不用等。
+    shared.images(shared.list().slice(0, 6)).catch(error => console.error(error));
     // 圖庫收合時不下載縮圖。
     if (el('uploads').open) drawShared();
     tell();

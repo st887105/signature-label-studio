@@ -1,10 +1,10 @@
 import { makeWord } from './word.js?v=1.7.0';
-import { makeLabel } from './label.js?v=1.9.0';
+import { makeLabel } from './label.js?v=1.11.0';
 
 const STORAGE='signature-label-batch-v1';
 const W=75,H=18,PW=210,PH=297;
 const keys=['top','right','bottom','left','gapX','gapY'];
-let items=[],page=0,busy=false,current=()=>({}),loading=()=>false;
+let items=[],page=0,busy=false,current=()=>({}),loading=()=>false,added=()=>{},printed=()=>{};
 const el=id=>document.getElementById(id);
 const limits=n=>Number.isFinite(Number(n))?Math.max(0,Math.min(50,Number(n))):5;
 const opts=()=>Object.fromEntries(keys.map(k=>[k,limits(el('a4-'+k).value)]));
@@ -134,6 +134,7 @@ async function makePrint(format='pdf'){
     const isWord=format==='docx';
     download(isWord?makeWord(jpgs):toPdf(jpgs),`signature-label-A4-75x18mm.${format}`);
     el('a4-message').textContent=`已產生 ${jpgs.length} 頁 A4 ${isWord?'Word':'PDF'}，列印時請選「實際大小／100%」，不要符合頁面。`;
+    void printed(copies,format);
   }catch(e){console.error(e);el('a4-message').textContent='A4 PDF 產生失敗，請檢查圖示來源後重試。';}
   finally{busy=false;el('a4-download').disabled=false;el('a4-download-word').disabled=false;}
 }
@@ -142,14 +143,14 @@ function waiting(){
   if(loading())el('a4-message').textContent='圖片載入中，請稍候再加入。';
   return loading();
 }
-function setupBatch(getData,pictures,isLoading){
-  current=getData;loading=isLoading;
+function setupBatch(getData,pictures,{isLoading,onAdd,onPrint}){
+  current=getData;loading=isLoading;added=onAdd;printed=onPrint;
   try{
     const old=JSON.parse(localStorage.getItem(STORAGE)||'null');
     if(old&&Array.isArray(old.items))items=old.items.map(normalize);
     if(old&&old.margins)for(const k of keys)if(old.margins[k]!==undefined)el('a4-'+k).value=limits(old.margins[k]);
   }catch{}
-  el('batch-add').addEventListener('click',()=>{if(waiting())return;items.push(normalize(current()));const d=layout();page=d.count?Math.ceil(items.length/d.count)-1:0;redraw();});
+  el('batch-add').addEventListener('click',()=>{if(waiting())return;const item=normalize(current());items.push(item);void added(item);const d=layout();page=d.count?Math.ceil(items.length/d.count)-1:0;redraw();});
   el('batch-clear').addEventListener('click',()=>{if(items.length&&confirm('確定清空 A4 標籤清單嗎？建議先備份 JSON。')){items=[];page=0;redraw();}});
   el('batch-save').addEventListener('click',()=>{
     const saved=pictures.backup();
@@ -183,6 +184,7 @@ function setupBatch(getData,pictures,isLoading){
   el('a4-download').addEventListener('click',()=>makePrint('pdf'));
   el('a4-download-word').addEventListener('click',()=>makePrint('docx'));
   redraw();
+  return items;
 }
 
-export { setupBatch };
+export { setupBatch, normalize as toItem };
