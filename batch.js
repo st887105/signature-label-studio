@@ -1,5 +1,5 @@
-import { makeWord } from './word.js?v=1.6.0';
-import { makeLabel } from './label.js?v=1.5.0';
+import { makeWord } from './word.js?v=1.7.0';
+import { makeLabel } from './label.js?v=1.7.0';
 
 const STORAGE='signature-label-batch-v1';
 const W=75,H=18,PW=210,PH=297;
@@ -20,6 +20,7 @@ const normalize=o=>({
  year:String(o.year||'').slice(0,4),theme:['black','pink','white'].includes(o.theme)?o.theme:'black',
  logo:typeof o.logo==='string'&&o.logo.startsWith('data:image/')?o.logo:'',
  brandLogo:typeof o.brandLogo==='string'&&o.brandLogo.startsWith('data:image/')?o.brandLogo:'',
+ cheerLogo:typeof o.cheerLogo==='string'&&o.cheerLogo.startsWith('data:image/')?o.cheerLogo:'',
  brandId:String(o.brandId||'').slice(0,40)
 });
 function backup(){

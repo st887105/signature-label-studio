@@ -41,7 +41,8 @@ export async function makePng(canvas) {
   return new Blob(parts, { type: 'image/png' });
 }
 
-export async function makePdf(canvas) {
+// size 單位為 mm；標籤水平置中，上緣固定距離紙張頂端 20 mm。
+export async function makePdf(canvas, { width, height } = { width: 75, height: 18 }) {
   const paper = document.createElement('canvas');
   paper.width = canvas.width;
   paper.height = canvas.height;
@@ -51,7 +52,7 @@ export async function makePdf(canvas) {
   context.drawImage(canvas, 0, 0);
   const jpeg = new Uint8Array(await (await encodeCanvas(paper, 'image/jpeg', 0.98)).arrayBuffer());
   const pt = mm => Number((mm * 72 / 25.4).toFixed(5));
-  const content = `q\n${pt(75)} 0 0 ${pt(18)} ${pt(67.5)} ${pt(259)} cm\n/Label Do\nQ\n`;
+  const content = `q\n${pt(width)} 0 0 ${pt(height)} ${pt((210 - width) / 2)} ${pt(277 - height)} cm\n/Label Do\nQ\n`;
   const objects = [
     ['<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>'],
     ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],

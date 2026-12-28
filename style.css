@@ -89,3 +89,28 @@ button.batch-small { font-size:12px; padding:4px 7px; }
 .a4-export-actions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px; }
 .a4-export-actions .batch-primary { min-width:0; }
 @media(max-width:520px){.a4-export-actions {grid-template-columns:1fr;}}
+
+/* v1.7.0 Cheer squads, output sizes and recent history */
+[hidden] { display:none !important; }
+.cheer-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
+#cheer-add { color:#332719; background:#fffdf8; border-color:#b6a487; }
+#cheer-panel h3 { margin:0; font-size:15px; overflow-wrap:anywhere; }
+#cheer-panel { margin-top:10px; }
+#cheer-message:empty, #history-message:empty { display:none; }
+.cheer-logo-row { display:flex; align-items:center; gap:10px; margin-top:8px; }
+.cheer-logo-row img { width:88px; height:64px; object-fit:contain; padding:4px; background:#ede6da; border-radius:6px; }
+#cheer-logo-clear { color:#332719; background:#fffdf8; border-color:#b6a487; }
+#badge-choice label { display:block; margin:15px 0 6px; font-size:14px; font-weight:650; }
+.output legend { font-size:14px; font-weight:650; margin-bottom:7px; }
+.sizes { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.sizes .option span { width:100%; height:100%; flex-direction:column; justify-content:flex-end; gap:4px; padding:9px 4px; text-align:center; }
+.sizes .size-bar { max-width:100%; border-radius:2px; background:#191613; }
+.sizes small { font-size:11px; color:#675b4b; }
+#size-detail { margin:9px 0 0; }
+.history-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.history-item { min-width:0; padding:12px; border:1px solid #e3d6be; border-radius:9px; background:#fff; }
+.history-item img { display:block; width:100%; height:auto; aspect-ratio:75 / 18; padding:0; margin-bottom:9px; }
+.history-item strong { font-size:13px; overflow-wrap:anywhere; }
+.history-item .hint { margin:3px 0 9px; }
+@media(max-width:760px){ .history-list { grid-template-columns:1fr; } }
+@media(max-width:520px){ .sizes { grid-template-columns:repeat(3,minmax(0,1fr)); } }

@@ -17,6 +17,10 @@ const latinNameFont = 'Arial Rounded MT Bold, Arial Black, Arial, sans-serif';
 const measure = document.createElement('canvas').getContext('2d');
 const frame = 'M5.1.48h64.8c1.35 0 1.45 1.6 2.65 2.12l1.16.51c.62.28.81.65.81 1.32v9.14c0 .67-.19 1.04-.81 1.32l-1.16.51c-1.2.52-1.3 2.12-2.65 2.12H5.1c-1.35 0-1.45-1.6-2.65-2.12l-1.16-.51c-.62-.28-.81-.65-.81-1.32V4.43c0-.67.19-1.04.81-1.32l1.16-.51C3.65 2.08 3.75.48 5.1.48Z';
 
+// 同一頁會同時放多張標籤，id 必須各自獨立，否則清單會畫出第一張的姓名與配色。
+const localIds = /(id="|href="#|url\(#)(reverse-wordmark|plaque-clip|pink-checks|label-face|label-frame|label-highlight|name-glyph|ribbon-star|year-laurel)(?=[")])/g;
+let serial = 0;
+
 function escapeXml(value) {
   const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
   return new TextDecoder().decode(new TextEncoder().encode(value))
@@ -36,13 +40,13 @@ function textLine(value, x, y, available, size, fill, { outline = 'none', stroke
   return `<text ${glyph} fill="${fill}" stroke="${outline}" stroke-width="${stroke}" stroke-linejoin="round" paint-order="stroke">${escapeXml(value)}</text>`;
 }
 
-function sections({ name, team, source, logo, brandLogo, cheer, year, brandId }) {
+function sections({ name, team, source, logo, brandLogo, cheer, year, brandId, cheerLogo }) {
   const dated = /^(\d{4})(?=\s|[^\d])\s*(.+)$/u.exec(source);
   const eventYear = year || dated?.[1] || '';
   const eventTitle = dated?.[2] || source;
   const visible = [
     { type: 'source', value: eventTitle, year: eventYear, weight: 1.18, logo: brandLogo, brandId },
-    { type: 'team', value: team, cheer, weight: .95, logo },
+    { type: 'team', value: team, cheer, weight: logo && cheerLogo ? 1.3 : .95, logo: logo || cheerLogo, secondLogo: logo && cheerLogo },
     { type: 'name', value: name, weight: 1.55 }
   ].filter(item => item.value || item.logo || item.year || item.cheer);
   const total = visible.reduce((sum, item) => sum + item.weight, 0);
@@ -87,14 +91,17 @@ function renderSource(section, colors, theme) {
 }
 
 function renderTeam(section, colors, theme) {
-  const { value, cheer, start, width, logo } = section;
+  const { value, cheer, start, width, logo, secondLogo } = section;
   const center = start + width / 2;
   const lines = [value, cheer].filter(Boolean);
   const count = lines.length;
-  const boxWidth = Math.min(theme === 'pink' ? 17.1 : 16.7, width - 1.05);
+  const boxWidth = Math.min(secondLogo ? 21 : theme === 'pink' ? 17.1 : 16.7, width - (secondLogo ? 2 : 1.05));
   const boxHeight = count === 2 ? 11.25 : count === 1 ? 12.15 : 14.65;
   const y = count ? 1.5 : (18 - boxHeight) / 2;
-  const badge = logo ? `<image class="team-badge" href="${logo}" x="${center - boxWidth / 2}" y="${y}" width="${boxWidth}" height="${boxHeight}" preserveAspectRatio="xMidYMid meet"/>` : '';
+  const logos = [logo, secondLogo].filter(Boolean);
+  const gap = logos.length > 1 ? .7 : 0;
+  const logoWidth = (boxWidth - gap) / Math.max(1, logos.length);
+  const badge = logos.map((href, i) => `<image class="team-badge" href="${href}" x="${center - boxWidth / 2 + i * (logoWidth + gap)}" y="${y}" width="${logoWidth}" height="${boxHeight}" preserveAspectRatio="xMidYMid meet"/>`).join('');
   const outline = theme === 'pink' ? '#fff9ec' : 'none';
   const text = lines.map((line, i) => {
     const baseline = logo ? (count === 2 ? 13.12 + i * 2.25 : 14.65) : (count === 2 ? 6.1 + i * 5.6 : 8.9);
@@ -125,7 +132,7 @@ export function makeLabel(data) {
   // The reference STANCAVE plaques reserve a narrow logo column and
   // nearly half of the 75 mm plate for a bold, consistent name treatment.
   if (data.theme === 'pink' && layout.length === 3 && layout[0].type === 'source' && layout[1].type === 'team' && layout[2].type === 'name') {
-    const widths = [22.1, 13.4, 32.1];
+    const widths = layout[1].secondLogo ? [20.6, 18.6, 28.4] : [22.1, 13.4, 32.1];
     let left = 3.7;
     layout.forEach((part, index) => { part.start = left; part.width = widths[index]; left += widths[index]; });
   }
@@ -142,6 +149,7 @@ export function makeLabel(data) {
   const heart = data.theme === 'pink' && name
     ? '<path d="M71.3 12.1c1-1 2.05-.05.78 1.2l-1.26 1.22-.72-1.48c-.61-1.29.66-1.78 1.2-.94Z" fill="none" stroke="#fff8ed" stroke-width=".3"/>'
     : '';
+  const id = ++serial;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="75mm" height="18mm" viewBox="0 0 75 18" role="img" aria-label="簽名球收藏標籤預覽" xml:lang="zh-Hant-TW">
 <defs>
   <filter id="reverse-wordmark" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
@@ -163,5 +171,5 @@ ${ribbon}
 ${heart}
 ${rules}
 <g font-family="${font}">${layout.map(section => renderSection(section, colors, data.theme)).join('')}</g>
-</svg>`;
+</svg>`.replace(localIds, `$1$2-${id}`);
 }

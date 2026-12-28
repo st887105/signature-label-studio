@@ -40,6 +40,23 @@ export const teams = [
   ...groupTeams(historicalTeams, '中職歷史隊徽')
 ];
 
+// 應援團名稱與所屬球隊依據：https://www.thenewslens.com/article/249316
+// 應援團隊徽沒有內建圖檔，由使用者在網站上自行加入。
+const cheerSquads = [
+  ['cheer-passion', 'Passion Sisters', 'brothers', 'Passion Sisters（中信兄弟）', '中職現役應援團'],
+  ['cheer-uni', 'Uni-Girls', 'lions', 'Uni-Girls（統一獅）', '中職現役應援團'],
+  ['cheer-rakuten', '樂天女孩', 'monkeys', '樂天女孩 Rakuten Girls（樂天桃猿）', '中職現役應援團'],
+  ['cheer-fubon', 'Fubon Angels', 'guardians', 'Fubon Angels（富邦悍將）', '中職現役應援團'],
+  ['cheer-dragon', 'Dragon Beauties', 'dragons', 'Dragon Beauties（味全龍）', '中職現役應援團'],
+  ['cheer-wing', 'Wing Stars', 'hawks', 'Wing Stars（台鋼雄鷹）', '中職現役應援團'],
+  ['cheer-lanew', 'La New Girls', 'lanew', 'La New Girls（La New 熊）', '歷史應援團'],
+  ['cheer-lami', 'LamiGirls', 'lamigo', 'LamiGirls（Lamigo 桃猿）', '歷史應援團'],
+  ['cheer-rhinos', '犀睛女孩', 'rhinos', '犀睛女孩（義大犀牛）', '歷史應援團'],
+  ['cheer-elephants', '象漾女孩', 'elephants', '象漾女孩（兄弟象）', '歷史應援團']
+];
+
+export const cheerTeams = cheerSquads.map(([id, name, club, label, group]) => ({ id, name, club, label, group }));
+
 export const brands = [
   {
     id: 'stancave', label: 'STANCAVE', group: '一日店長商家',

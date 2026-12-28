@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
-  <link rel="stylesheet" href="style.css?v=1.6.0">
-  <script type="module" src="app.js?v=1.6.0"></script>
+  <link rel="stylesheet" href="style.css?v=1.7.0">
+  <script type="module" src="app.js?v=1.7.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -23,8 +23,35 @@
         <select id="team-preset"><option value="">不使用預設隊徽</option></select>
         <label for="team">隊伍</label>
         <input id="team" maxlength="24" placeholder="例：統一獅">
+        <label for="cheer-preset">應援團</label>
+        <select id="cheer-preset"><option value="">不使用預設應援團</option></select>
+        <div class="cheer-actions">
+          <button type="button" id="cheer-add">＋ 新增應援團</button>
+          <button type="button" id="cheer-edit" hidden>加上這一團的隊徽</button>
+        </div>
+        <div id="cheer-panel" class="uploads" role="group" aria-labelledby="cheer-panel-title" hidden>
+          <h3 id="cheer-panel-title">新增應援團</h3>
+          <label for="cheer-name">應援團名稱</label>
+          <input id="cheer-name" maxlength="24" placeholder="例：Uni-Girls">
+          <label for="cheer-logo">應援團隊徽（可不加）</label>
+          <input id="cheer-logo" type="file" accept="image/png,image/jpeg,image/webp">
+          <div class="cheer-logo-row"><img id="cheer-thumb" alt="應援團隊徽預覽" hidden><button type="button" id="cheer-logo-clear" class="batch-small" hidden>移除圖片</button></div>
+          <label for="cheer-club">所屬球隊</label>
+          <select id="cheer-club"><option value="">不指定</option></select>
+          <p class="hint">沒有應援團隊徽時，會用所屬球隊的隊徽。圖片每張 3 MB 以下，只存在這個瀏覽器。</p>
+          <div class="cheer-actions">
+            <button type="button" id="cheer-save">儲存並使用</button>
+            <button type="button" id="cheer-cancel">取消</button>
+            <button type="button" id="cheer-remove" hidden>刪除這一團</button>
+          </div>
+        </div>
+        <p id="cheer-message" class="hint" role="status"></p>
+        <div id="badge-choice" hidden>
+          <label for="badge">標籤中間放哪個隊徽</label>
+          <select id="badge"><option value="cheer">應援團隊徽</option><option value="team">球隊隊徽</option><option value="both">兩個並排</option></select>
+        </div>
         <label for="cheer">應援團名</label>
-        <input id="cheer" maxlength="24" placeholder="例：UniGirls">
+        <input id="cheer" maxlength="24" placeholder="例：Uni-Girls">
         <label for="brand-preset">商家圖示</label>
         <select id="brand-preset"><option value="">不使用預設商家圖示</option></select>
         <label for="source">來源／活動</label>
@@ -50,17 +77,27 @@
         </fieldset>
       </section>
       <section class="output" aria-labelledby="preview-heading">
-        <div class="output-header"><h2 id="preview-heading">即時預覽</h2><span>75 × 18 mm</span></div>
+        <div class="output-header"><h2 id="preview-heading">即時預覽</h2><span id="size-caption">75 × 18 mm</span></div>
         <div id="preview" class="preview"></div>
+        <fieldset><legend>圖片尺寸</legend>
+          <div class="sizes"></div>
+          <p class="hint" id="size-detail"></p>
+        </fieldset>
         <div class="exports">
           <button type="button" data-export="pdf">下載 PDF</button>
           <button type="button" data-export="png">下載 PNG</button>
           <button type="button" data-export="svg">下載 SVG</button>
         </div>
-        <p class="hint">一般 A4 印表機可使用 PDF。列印時選擇「實際大小」或 100％，並關閉符合頁面。</p>
+        <p class="hint">一般 A4 印表機可使用 PDF。列印時選擇「實際大小」或 100％，並關閉符合頁面。尺寸只影響這裡的單張下載，下方 A4 清單固定 75 × 18 mm。</p>
         <p id="status" role="status"></p>
       </section>
     </div>
+    <section class="batch-workspace" aria-labelledby="history-title">
+      <h2 id="history-title">最近 10 次生成</h2>
+      <p class="hint">每次下載單張標籤就會記一筆，滿 10 筆後移除最舊的。紀錄只存在這個瀏覽器。</p>
+      <p id="history-message" class="hint" role="status"></p>
+      <div id="history-list" class="history-list"></div>
+    </section>
     <section class="batch-workspace" id="batch-workspace" aria-labelledby="batch-title">
       <div class="batch-heading"><div><h2 id="batch-title">多張標籤與 A4 自動排版</h2><p class="hint">先在上方完成單張設計，按「加入 A4 清單」即可持續新增。每張可個別編輯、複製、排序與刪除。</p></div>
         <button id="batch-add" type="button">＋ 加入 A4 清單</button>
@@ -94,7 +131,7 @@
         </div>
       </div>
     </section>
-    <details><summary>版本紀錄</summary><p>v1.6.0 · 2026 年 12 月 7 日 · A4 多張標籤新增 Word（DOCX）匯出，保留原本的 PDF 與預覽、邊界設定。</p><p>v1.5.0 · 2026 年 12 月 1 日 · 新增多張標籤清單、A4 自動排版、多頁 PDF、可調整邊界與間距、備份匯入。</p><p>v1.3.2 · 2026 年 11 月 29 日 · 更換富邦悍將、中信兄弟與兄弟象隊徽。</p><p>v1.3.1 · 2026 年 11 月 29 日 · 新增網站製作署名。</p><p>v1.3.0 · 2026 年 11 月 29 日 · 加粗姓名、放大隊徽、新增應援團名及活動年份。</p><p>v1.2.0 · 2026 年 11 月 29 日 · 中職現役與歷史隊徽、商家圖示及雙區自訂圖檔。</p><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
+    <details><summary>版本紀錄</summary><p>v1.7.0 · 2026 年 12 月 28 日 · 應援團可從選單選或自己新增隊徽，保留最近 10 次生成，單張圖片可選特大、大、一般、小、特小；修正 A4 清單預覽會顯示成別張姓名的問題。</p><p>v1.6.0 · 2026 年 12 月 7 日 · A4 多張標籤新增 Word（DOCX）匯出，保留原本的 PDF 與預覽、邊界設定。</p><p>v1.5.0 · 2026 年 12 月 1 日 · 新增多張標籤清單、A4 自動排版、多頁 PDF、可調整邊界與間距、備份匯入。</p><p>v1.3.2 · 2026 年 11 月 29 日 · 更換富邦悍將、中信兄弟與兄弟象隊徽。</p><p>v1.3.1 · 2026 年 11 月 29 日 · 新增網站製作署名。</p><p>v1.3.0 · 2026 年 11 月 29 日 · 加粗姓名、放大隊徽、新增應援團名及活動年份。</p><p>v1.2.0 · 2026 年 11 月 29 日 · 中職現役與歷史隊徽、商家圖示及雙區自訂圖檔。</p><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
   </main>
   <footer class="wrap">
     <p class="hint">車城國小資訊老師製作</p>

@@ -1,30 +1,85 @@
-import { setupBatch } from './batch.js?v=1.6.0';
+import { setupBatch } from './batch.js?v=1.7.0';
+import { setupCheer } from './cheer.js?v=1.7.0';
 import { GAS_URL } from './config.js?v=1.5.0';
-import { makePdf, makePng } from './exports.js?v=1.5.0';
-import { makeLabel } from './label.js?v=1.5.0';
-import { teams, brands } from './catalog.js?v=1.3.2';
+import { makePdf, makePng } from './exports.js?v=1.7.0';
+import { setupHistory } from './history.js?v=1.7.0';
+import { makeLabel } from './label.js?v=1.7.0';
+import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
+import { teams, brands } from './catalog.js?v=1.7.0';
 
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
 const preview = document.getElementById('preview');
 const status = document.getElementById('status');
 const palette = document.querySelector('.themes');
+const sizePicker = document.querySelector('.sizes');
+for (const { id, label, width, height } of sizes) {
+  const option = document.createElement('label');
+  option.className = 'option';
+  option.innerHTML = `<input type="radio" name="size" value="${id}"${id === 'm' ? ' checked' : ''}><span><i class="size-bar" style="width:${width * .32}px;height:${height * .32}px"></i><b>${label}</b><small>${width} × ${height}</small></span>`;
+  sizePicker.append(option);
+}
 const [nameField, teamField, sourceField, cheerField, yearField] = fields;
 const teamImages = setupImageChoice('team', 'logo', teams, teamField);
 const brandImages = setupImageChoice('brand', 'brand-logo', brands, sourceField, '一日店長');
+const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, readImage: readUpload, onChange: render });
 let pendingImages = 0;
 
-function design() {
-  return makeLabel({
+// 目前編輯器的完整狀態。紀錄存的就是這份，圖庫圖片只存代號，自訂圖檔存圖片本身。
+function readState() {
+  const team = teamImages.state();
+  const brand = brandImages.state();
+  return {
     name: nameField.value.trim(),
     team: teamField.value.trim(),
     source: sourceField.value.trim(),
     cheer: cheerField.value.trim(),
     year: yearField.value.trim(),
-    logo: teamImages.image(),
-    brandLogo: brandImages.image(),
-    brandId: brandImages.presetId(),
-    theme: palette.querySelector(':checked').value
-  });
+    teamPreset: team.preset,
+    teamCustom: team.custom,
+    brandPreset: brand.preset,
+    brandCustom: brand.custom,
+    ...cheerChoice.state(),
+    theme: palette.querySelector(':checked').value,
+    size: sizePicker.querySelector(':checked').value
+  };
+}
+
+function labelData(state, teamImage, brandImage) {
+  const { name, team, source, cheer, year, theme, badge, cheerLogo } = state;
+  return {
+    name, team, source, cheer, year, theme,
+    logo: badge === 'cheer' ? '' : teamImage,
+    cheerLogo: badge === 'team' ? '' : cheerLogo,
+    brandLogo: brandImage,
+    brandId: !state.brandCustom && brandImage ? state.brandPreset : ''
+  };
+}
+
+const currentData = () => labelData(readState(), teamImages.image(), brandImages.image());
+
+async function drawState(state) {
+  const [teamImage, brandImage] = await Promise.all([
+    state.teamCustom || (state.teamPreset && presetData(state.teamPreset)),
+    state.brandCustom || (state.brandPreset && presetData(state.brandPreset))
+  ]);
+  return makeLabel(labelData(state, teamImage, brandImage));
+}
+
+function restoreState(state) {
+  nameField.value = state.name;
+  teamField.value = state.team;
+  sourceField.value = state.source;
+  cheerField.value = state.cheer;
+  yearField.value = state.year;
+  for (const input of palette.querySelectorAll('input')) input.checked = input.value === state.theme;
+  for (const input of sizePicker.querySelectorAll('input')) input.checked = input.value === getSize(state.size).id;
+  teamImages.restore(state.teamPreset, state.teamCustom);
+  brandImages.restore(state.brandPreset, state.brandCustom);
+  cheerChoice.restore(state);
+  showSize();
+  render();
+  status.textContent = '已載入這筆紀錄，可以繼續編輯。';
+  document.querySelector('.workspace').scrollIntoView({ block: 'start' });
 }
 
 function setupImageChoice(key, inputId, catalog, field, defaultText) {
@@ -51,23 +106,23 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
     entries.set(item.id, item);
   }
 
-  menu.addEventListener('change', async () => {
+  menu.addEventListener('change', () => choosePreset(true));
+
+  async function choosePreset(fillText) {
     const request = ++presetRequest;
     const entry = entries.get(menu.value);
     link.hidden = !entry;
     if (entry) link.href = entry.source;
     presetImage = '';
     const nextDefault = entry ? (defaultText ?? entry.text ?? entry.label) : '';
-    if (!field.value.trim() || field.value === lastDefault) field.value = nextDefault;
+    if (fillText && (!field.value.trim() || field.value === lastDefault)) field.value = nextDefault;
     lastDefault = nextDefault;
     status.textContent = '';
     render();
     if (!entry) return;
     pendingImages++;
     try {
-      const response = await fetch(`assets/${entry.id}.webp?v=1.3.2`, { signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error('Image unavailable');
-      const data = await imageData(await response.blob());
+      const data = await presetData(entry.id);
       if (request !== presetRequest) return;
       presetImage = data;
       render();
@@ -76,7 +131,7 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
     } finally {
       pendingImages--;
     }
-  });
+  }
 
   input.addEventListener('change', async () => {
     const request = ++uploadRequest;
@@ -85,21 +140,16 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
     status.textContent = '';
     render();
     if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3_000_000) {
-      input.value = '';
-      status.textContent = '請使用 3 MB 以下的 PNG、JPG 或 WebP。';
-      return;
-    }
     pendingImages++;
     try {
-      const data = await imageData(file);
+      const data = await readUpload(file);
       if (request !== uploadRequest) return;
       customImage = data;
       render();
-    } catch {
+    } catch (error) {
       if (request !== uploadRequest) return;
       input.value = '';
-      status.textContent = '無法開啟這張圖片。';
+      status.textContent = error.message;
     } finally {
       pendingImages--;
     }
@@ -107,13 +157,51 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
 
   return {
     image: () => customImage || presetImage,
-    presetId: () => !customImage && presetImage ? menu.value : '',
+    state: () => ({ preset: menu.value, custom: customImage }),
+    select(id) {
+      menu.value = id;
+      void choosePreset(true);
+    },
+    restore(id, custom) {
+      uploadRequest++;
+      input.value = '';
+      customImage = custom;
+      menu.value = id;
+      void choosePreset(false);
+    },
     clear() {
       uploadRequest++;
       input.value = '';
       customImage = '';
     }
   };
+}
+
+const presets = new Map();
+
+// 圖庫圖片只載入一次，編輯器與紀錄預覽共用。失敗不留快取，下次會重試。
+function presetData(id) {
+  if (!presets.has(id)) {
+    const loading = (async () => {
+      const response = await fetch(`assets/${id}.webp?v=1.3.2`, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error('Image unavailable');
+      return imageData(await response.blob());
+    })();
+    loading.catch(() => presets.delete(id));
+    presets.set(id, loading);
+  }
+  return presets.get(id);
+}
+
+async function readUpload(file) {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3_000_000) {
+    throw new Error('請使用 3 MB 以下的 PNG、JPG 或 WebP。');
+  }
+  try {
+    return await imageData(file);
+  } catch {
+    throw new Error('無法開啟這張圖片。');
+  }
 }
 
 async function imageData(file) {
@@ -131,7 +219,14 @@ async function imageData(file) {
 }
 
 function render() {
-  preview.innerHTML = design();
+  preview.innerHTML = makeLabel(currentData());
+}
+
+function showSize() {
+  const size = getSize(sizePicker.querySelector(':checked').value);
+  document.getElementById('size-caption').textContent = `${size.width} × ${size.height} mm`;
+  document.getElementById('size-detail').textContent = `${size.label}：${describe(size)}。`
+    + (size.id === 'xs' ? '列印後隊名與應援團名會很小，建議先試印。' : '');
 }
 
 async function loadThemes() {
@@ -151,32 +246,58 @@ async function loadThemes() {
   }
 }
 
-async function rasterize(svg) {
-  const source = svg.replace('width="75mm" height="18mm"', 'width="1500" height="360"');
+async function rasterize(svg, size) {
+  const { width, height } = pixels(size);
+  const source = pixelSvg(svg, size);
   const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = 1500;
-    canvas.height = 360;
-    canvas.getContext('2d').drawImage(image, 0, 0);
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').drawImage(image, 0, 0, width, height);
     return canvas;
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-function download(blob, type) {
+function download(blob, type, size) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `signature-label-75x18.${type}`;
+  anchor.download = `signature-label-${size.width}x${size.height}.${type}`;
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function exportState(state, type, button) {
+  const size = getSize(state.size);
+  button.disabled = true;
+  status.textContent = '';
+  try {
+    const svg = await drawState(state);
+    let output;
+    if (type === 'svg') {
+      output = new Blob([sizeSvg(svg, size)], { type: 'image/svg+xml;charset=utf-8' });
+    } else {
+      const canvas = await rasterize(svg, size);
+      output = type === 'png' ? await makePng(canvas) : await makePdf(canvas, size);
+    }
+    download(output, type, size);
+    status.textContent = `${type.toUpperCase()} 已產生（${size.label} ${size.width} × ${size.height} mm）。`;
+    return true;
+  } catch (error) {
+    console.error(error);
+    status.textContent = '匯出失敗，請重新下載。';
+    return false;
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function exportLabel(event) {
@@ -186,29 +307,13 @@ async function exportLabel(event) {
     status.textContent = '圖片載入中，請稍候再下載。';
     return;
   }
-  button.disabled = true;
-  status.textContent = '';
-  try {
-    const svg = design();
-    let output;
-    if (type === 'svg') {
-      output = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    } else {
-      const canvas = await rasterize(svg);
-      output = type === 'png' ? await makePng(canvas) : await makePdf(canvas);
-    }
-    download(output, type);
-    status.textContent = `${type.toUpperCase()} 已產生。`;
-  } catch (error) {
-    console.error(error);
-    status.textContent = '匯出失敗，請重新下載。';
-  } finally {
-    button.disabled = false;
-  }
+  const state = readState();
+  if (await exportState(state, type, button)) await remember(state, type);
 }
 
 fields.forEach(field => field.addEventListener('input', render));
 palette.addEventListener('change', render);
+sizePicker.addEventListener('change', showSize);
 document.getElementById('clear-images').addEventListener('click', () => {
   teamImages.clear();
   brandImages.clear();
@@ -216,16 +321,8 @@ document.getElementById('clear-images').addEventListener('click', () => {
   render();
 });
 document.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', exportLabel));
-setupBatch(() => ({
-  name: nameField.value.trim(),
-  team: teamField.value.trim(),
-  cheer: cheerField.value.trim(),
-  source: sourceField.value.trim(),
-  year: yearField.value.trim(),
-  logo: teamImages.image(),
-  brandLogo: brandImages.image(),
-  brandId: brandImages.presetId(),
-  theme: palette.querySelector(':checked').value
-}));
+setupBatch(currentData);
+const remember = setupHistory({ draw: drawState, restore: restoreState, download: exportState });
+showSize();
 render();
 void loadThemes();
