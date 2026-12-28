@@ -1,5 +1,5 @@
 import { makeWord } from './word.js?v=1.7.0';
-import { makeLabel } from './label.js?v=1.7.0';
+import { makeLabel } from './label.js?v=1.7.1';
 
 const STORAGE='signature-label-batch-v1';
 const W=75,H=18,PW=210,PH=297;

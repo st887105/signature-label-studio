@@ -96,7 +96,7 @@ function renderTeam(section, colors, theme) {
   const lines = [value, cheer].filter(Boolean);
   const count = lines.length;
   const boxWidth = Math.min(secondLogo ? 21 : theme === 'pink' ? 17.1 : 16.7, width - (secondLogo ? 2 : 1.05));
-  const boxHeight = count === 2 ? 11.25 : count === 1 ? 12.15 : 14.65;
+  const boxHeight = count === 2 ? 9.9 : count === 1 ? 12.15 : 14.65;
   const y = count ? 1.5 : (18 - boxHeight) / 2;
   const logos = [logo, secondLogo].filter(Boolean);
   const gap = logos.length > 1 ? .7 : 0;
@@ -104,8 +104,9 @@ function renderTeam(section, colors, theme) {
   const badge = logos.map((href, i) => `<image class="team-badge" href="${href}" x="${center - boxWidth / 2 + i * (logoWidth + gap)}" y="${y}" width="${logoWidth}" height="${boxHeight}" preserveAspectRatio="xMidYMid meet"/>`).join('');
   const outline = theme === 'pink' ? '#fff9ec' : 'none';
   const text = lines.map((line, i) => {
-    const baseline = logo ? (count === 2 ? 13.12 + i * 2.25 : 14.65) : (count === 2 ? 6.1 + i * 5.6 : 8.9);
-    const size = logo ? (count === 2 && i === 1 ? 2.38 : 3.34) : (i === 0 ? 5.2 : 4.2);
+    // 隊名與應援團名各佔一行，間距需容納粉金版的白色描邊。
+    const baseline = logo ? (count === 2 ? 12.3 + i * 2.95 : 14.65) : (count === 2 ? 6.1 + i * 5.6 : 8.9);
+    const size = logo ? (count === 2 ? (i === 1 ? 2.1 : 2.9) : 3.34) : (i === 0 ? 5.2 : 4.2);
     return textLine(line, center, baseline, width - 1.6, size, colors.ink, { outline, stroke: .46, italic: i === 1 });
   }).join('');
   return badge + text;
