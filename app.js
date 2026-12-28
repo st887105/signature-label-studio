@@ -1,10 +1,10 @@
 import { setupBatch } from './batch.js?v=1.9.0';
 import { setupCheer } from './cheer.js?v=1.9.0';
-import { GAS_URL } from './config.js?v=1.9.0';
+import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.9.0';
 import { makeLabel } from './label.js?v=1.9.0';
-import { setupPictures } from './pictures.js?v=1.9.0';
+import { setupPictures } from './pictures.js?v=1.9.1';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { teams, brands } from './catalog.js?v=1.7.0';
 
