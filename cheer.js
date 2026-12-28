@@ -1,17 +1,18 @@
 import { cheerTeams, teams } from './catalog.js?v=1.7.0';
-import { newId, readAll, remove, save } from './store.js?v=1.7.0';
+import { newId, readAll, remove, save } from './store.js?v=1.8.0';
 
 const OWN_GROUP = '我新增的';
 const el = id => document.getElementById(id);
 
 // 應援團選單、新增／修改面板與隊徽。teamChoice 是上方的球隊隊徽選單。
-export function setupCheer({ field, teamChoice, readImage, onChange }) {
+export function setupCheer({ field, teamChoice, pictures, onChange }) {
   const menu = el('cheer-preset');
   const panel = el('cheer-panel');
   const nameInput = el('cheer-name');
   const fileInput = el('cheer-logo');
   const clubMenu = el('cheer-club');
   const thumb = el('cheer-thumb');
+  const library = el('cheer-picture');
   const message = el('cheer-message');
   const badge = el('badge');
   let saved = [];
@@ -20,6 +21,7 @@ export function setupCheer({ field, teamChoice, readImage, onChange }) {
   let autoClub = '';
   let editing = null;
   let draftLogo = '';
+  let draftPicture = '';
   let fileRequest = 0;
   let loading = false;
 
@@ -83,6 +85,21 @@ export function setupCheer({ field, teamChoice, readImage, onChange }) {
     if (draftLogo) thumb.src = draftLogo;
     else thumb.removeAttribute('src');
     el('cheer-logo-clear').hidden = !draftLogo;
+    el('cheer-logo-adjust').hidden = !draftLogo || !pictures.get(draftPicture);
+    library.value = draftPicture;
+    if (library.selectedIndex < 0) library.value = '';
+  }
+
+  function drawLibrary() {
+    library.replaceChildren(new Option('不使用', ''), ...pictures.list().map(record => new Option(record.name, record.id)));
+    el('cheer-library').hidden = !pictures.list().length;
+    drawThumb();
+  }
+
+  function usePicture(record) {
+    draftPicture = record.id;
+    draftLogo = record.image;
+    drawThumb();
   }
 
   function openPanel(item) {
@@ -90,6 +107,7 @@ export function setupCheer({ field, teamChoice, readImage, onChange }) {
     fileRequest++;
     loading = false;
     draftLogo = item?.logo || '';
+    draftPicture = pictures.list().find(record => record.image === draftLogo)?.id || '';
     nameInput.value = item?.name || '';
     clubMenu.value = item?.club || '';
     fileInput.value = '';
@@ -122,6 +140,7 @@ export function setupCheer({ field, teamChoice, readImage, onChange }) {
     loading = false;
     message.textContent = '';
     draftLogo = '';
+    draftPicture = '';
     fileInput.value = '';
     drawThumb();
   });
@@ -132,13 +151,12 @@ export function setupCheer({ field, teamChoice, readImage, onChange }) {
     const file = fileInput.files[0];
     if (!file) return;
     loading = true;
-    message.textContent = '圖片載入中，請稍候。';
+    message.textContent = '圖片去背中，請稍候。';
     try {
-      const data = await readImage(file);
+      const record = await pictures.add(file);
       if (request !== fileRequest) return;
-      draftLogo = data;
-      message.textContent = '';
-      drawThumb();
+      usePicture(record);
+      message.textContent = pictures.describe(record);
     } catch (error) {
       if (request !== fileRequest) return;
       fileInput.value = '';
@@ -146,6 +164,23 @@ export function setupCheer({ field, teamChoice, readImage, onChange }) {
     } finally {
       if (request === fileRequest) loading = false;
     }
+  });
+
+  library.addEventListener('change', () => {
+    fileRequest++;
+    loading = false;
+    fileInput.value = '';
+    message.textContent = '';
+    const record = pictures.get(library.value);
+    if (record) return usePicture(record);
+    draftPicture = '';
+    draftLogo = '';
+    drawThumb();
+  });
+  el('cheer-logo-adjust').addEventListener('click', () => pictures.adjust(draftPicture));
+  pictures.watch(record => {
+    if (record && record.id === draftPicture) draftLogo = record.image;
+    drawLibrary();
   });
 
   el('cheer-save').addEventListener('click', async () => {

@@ -116,3 +116,31 @@ button.batch-small { font-size:12px; padding:4px 7px; }
 @media(max-width:520px){ .sizes { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 #cheer-panel label { font-size:14px; font-weight:650; }
 #cheer-name { font-size:16px; padding:10px 12px; }
+
+/* v1.8.0 Picture gallery and background removal */
+.checker { background-color:#fff; background-image:conic-gradient(#ddd4c5 25%,#0000 0 50%,#ddd4c5 0 75%,#0000 0); background-size:16px 16px; object-fit:contain; border-radius:6px; }
+.picture-current { margin-top:9px; font-size:13px; }
+.picture-current .hint { margin:6px 0 8px; }
+.picture-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.picture-pair figure { margin:0; text-align:center; font-size:12px; }
+.picture-pair img { display:block; width:100%; height:92px; padding:5px; margin-bottom:4px; }
+.picture-pair figure:only-child { grid-column:1 / -1; }
+.picture-title { margin:20px 0 0; font-size:15px; color:#28221c; }
+#picture-message:empty { display:none; }
+.picture-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+.picture-item { min-width:0; padding:9px; border:1px solid #e3d6be; border-radius:9px; background:#fff; }
+.picture-item img { display:block; width:100%; height:84px; padding:5px; }
+.picture-item input { margin:7px 0; font-size:13px; padding:6px 8px; text-overflow:ellipsis; }
+.picture-list > .hint { grid-column:1 / -1; margin:0; }
+.uploads button.batch-small, #cut-reset, #cut-cancel { color:#332719; background:#fffdf8; border-color:#b6a487; }
+dialog { width:min(560px,calc(100% - 28px)); max-height:calc(100dvh - 28px); overflow:auto; padding:20px; color:inherit; background:#fffdf8; border:1px solid #cbb994; border-radius:14px; }
+dialog::backdrop { background:#1b1510a8; }
+dialog h2 { margin-bottom:13px; overflow-wrap:anywhere; }
+dialog .picture-pair { margin-bottom:14px; }
+dialog .picture-pair img { height:clamp(130px,32vh,230px); }
+dialog > label { display:block; margin:14px 0 4px; font-size:14px; font-weight:650; }
+dialog input[type=range] { padding:0; border:0; accent-color:#745425; }
+dialog .cut-check { display:flex; align-items:flex-start; gap:8px; font-weight:400; line-height:1.5; }
+dialog input[type=checkbox] { flex:none; width:18px; height:18px; margin:2px 0 0; accent-color:#745425; }
+dialog .hint { margin:4px 0 0; }
+dialog .cheer-actions { margin-top:18px; }

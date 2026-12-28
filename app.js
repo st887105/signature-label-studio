@@ -1,9 +1,10 @@
-import { setupBatch } from './batch.js?v=1.7.1';
-import { setupCheer } from './cheer.js?v=1.7.0';
+import { setupBatch } from './batch.js?v=1.8.0';
+import { setupCheer } from './cheer.js?v=1.8.0';
 import { GAS_URL } from './config.js?v=1.5.0';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
-import { setupHistory } from './history.js?v=1.7.0';
+import { setupHistory } from './history.js?v=1.8.0';
 import { makeLabel } from './label.js?v=1.7.1';
+import { setupPictures } from './pictures.js?v=1.8.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { teams, brands } from './catalog.js?v=1.7.0';
 
@@ -19,9 +20,10 @@ for (const { id, label, width, height } of sizes) {
   sizePicker.append(option);
 }
 const [nameField, teamField, sourceField, cheerField, yearField] = fields;
+const pictures = setupPictures({ use: { center: record => teamImages.use(record), left: record => brandImages.use(record) } });
 const teamImages = setupImageChoice('team', 'logo', teams, teamField);
 const brandImages = setupImageChoice('brand', 'brand-logo', brands, sourceField, '一日店長');
-const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, readImage: readUpload, onChange: render });
+const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, pictures, onChange: render });
 let pendingImages = 0;
 
 // 目前編輯器的完整狀態。紀錄存的就是這份，圖庫圖片只存代號，自訂圖檔存圖片本身。
@@ -90,6 +92,8 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
   const entries = new Map();
   let presetImage = '';
   let customImage = '';
+  let customId = '';
+  const current = document.getElementById(`${inputId}-current`);
   let presetRequest = 0;
   let uploadRequest = 0;
   let lastDefault = '';
@@ -136,23 +140,47 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
   input.addEventListener('change', async () => {
     const request = ++uploadRequest;
     const file = input.files[0];
-    customImage = '';
+    setCustom('');
     status.textContent = '';
     render();
     if (!file) return;
     pendingImages++;
+    current.hidden = false;
+    current.textContent = '圖片去背中，請稍候。';
     try {
-      const data = await readUpload(file);
+      const record = await pictures.add(file);
       if (request !== uploadRequest) return;
-      customImage = data;
+      setCustom(record.image, record.id);
       render();
     } catch (error) {
       if (request !== uploadRequest) return;
       input.value = '';
+      current.textContent = error.message;
       status.textContent = error.message;
     } finally {
       pendingImages--;
     }
+  });
+
+  function setCustom(image, id = '') {
+    customImage = image;
+    customId = id;
+    pictures.showCurrent(current, image, id, () => {
+      uploadRequest++;
+      input.value = '';
+      setCustom('');
+      render();
+    });
+  }
+
+  // 調整去背後，正在編輯的標籤同步換圖；改名與刪除只更新說明。
+  pictures.watch(record => {
+    if (!customImage) return;
+    if (record && record.id === customId) {
+      customImage = record.image;
+      render();
+    }
+    setCustom(customImage, pictures.get(customId) ? customId : '');
   });
 
   return {
@@ -162,17 +190,24 @@ function setupImageChoice(key, inputId, catalog, field, defaultText) {
       menu.value = id;
       void choosePreset(true);
     },
+    use(record) {
+      uploadRequest++;
+      input.value = '';
+      setCustom(record.image, record.id);
+      status.textContent = '';
+      render();
+    },
     restore(id, custom) {
       uploadRequest++;
       input.value = '';
-      customImage = custom;
+      setCustom(custom, pictures.list().find(record => record.image === custom)?.id);
       menu.value = id;
       void choosePreset(false);
     },
     clear() {
       uploadRequest++;
       input.value = '';
-      customImage = '';
+      setCustom('');
     }
   };
 }
@@ -191,17 +226,6 @@ function presetData(id) {
     presets.set(id, loading);
   }
   return presets.get(id);
-}
-
-async function readUpload(file) {
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3_000_000) {
-    throw new Error('請使用 3 MB 以下的 PNG、JPG 或 WebP。');
-  }
-  try {
-    return await imageData(file);
-  } catch {
-    throw new Error('無法開啟這張圖片。');
-  }
 }
 
 async function imageData(file) {
@@ -321,7 +345,7 @@ document.getElementById('clear-images').addEventListener('click', () => {
   render();
 });
 document.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', exportLabel));
-setupBatch(currentData);
+setupBatch(currentData, pictures);
 const remember = setupHistory({ draw: drawState, restore: restoreState, download: exportState });
 showSize();
 render();

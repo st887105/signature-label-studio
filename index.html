@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
-  <link rel="stylesheet" href="style.css?v=1.7.1">
-  <script type="module" src="app.js?v=1.7.1"></script>
+  <link rel="stylesheet" href="style.css?v=1.8.0">
+  <script type="module" src="app.js?v=1.8.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -35,10 +35,14 @@
           <input id="cheer-name" maxlength="24" placeholder="例：Uni-Girls">
           <label for="cheer-logo">應援團隊徽（可不加）</label>
           <input id="cheer-logo" type="file" accept="image/png,image/jpeg,image/webp">
-          <div class="cheer-logo-row"><img id="cheer-thumb" alt="應援團隊徽預覽" hidden><button type="button" id="cheer-logo-clear" class="batch-small" hidden>移除圖片</button></div>
+          <div class="cheer-logo-row"><img id="cheer-thumb" alt="應援團隊徽預覽" hidden><button type="button" id="cheer-logo-adjust" class="batch-small" hidden>調整去背</button><button type="button" id="cheer-logo-clear" class="batch-small" hidden>移除圖片</button></div>
+          <div id="cheer-library" hidden>
+            <label for="cheer-picture">或從我的圖庫選</label>
+            <select id="cheer-picture"></select>
+          </div>
           <label for="cheer-club">所屬球隊</label>
           <select id="cheer-club"><option value="">不指定</option></select>
-          <p class="hint">沒有應援團隊徽時，會用所屬球隊的隊徽。圖片每張 3 MB 以下，只存在這個瀏覽器。</p>
+          <p class="hint">沒有應援團隊徽時，會用所屬球隊的隊徽。圖片每張 3 MB 以下，上傳後自動去背並存進我的圖庫。</p>
           <div class="cheer-actions">
             <button type="button" id="cheer-save">儲存並使用</button>
             <button type="button" id="cheer-cancel">取消</button>
@@ -58,14 +62,20 @@
         <input id="source" maxlength="32" placeholder="例：一日店長">
         <label for="year">活動年份</label>
         <input id="year" inputmode="numeric" maxlength="4" placeholder="例：2026">
-        <details class="uploads">
-          <summary>上傳自己的圖檔</summary>
+        <details class="uploads" id="uploads">
+          <summary>上傳自己的圖檔與我的圖庫<span id="picture-count"></span></summary>
           <label for="logo">隊徽圖片（中間）</label>
           <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
+          <div id="logo-current" class="picture-current" role="status" hidden></div>
           <label for="brand-logo">商家／活動圖片（左側）</label>
           <input id="brand-logo" type="file" accept="image/png,image/jpeg,image/webp">
-          <p class="hint">每張 3 MB 以下，可用 PNG、JPG 或 WebP。上傳後會優先使用自訂圖檔，圖片只在這個瀏覽器處理。</p>
-          <button type="button" id="clear-images">清除自訂圖檔</button>
+          <div id="brand-logo-current" class="picture-current" role="status" hidden></div>
+          <p class="hint">每張 3 MB 以下，可用 PNG、JPG 或 WebP。上傳後自動去背成透明 PNG，並優先用在標籤上。</p>
+          <button type="button" id="clear-images">標籤改回預設圖示</button>
+          <h3 class="picture-title">我的圖庫</h3>
+          <p class="hint">上傳過的圖都留在這裡，圖片與名稱存在這個瀏覽器。要帶到其他裝置，可用下方「下載清單 JSON 備份」。</p>
+          <p id="picture-message" class="hint" role="status"></p>
+          <div id="picture-list" class="picture-list"></div>
         </details>
         <p class="hint"><a id="team-link" target="_blank" rel="noopener noreferrer" hidden>隊徽來源</a> <a id="brand-link" target="_blank" rel="noopener noreferrer" hidden>商家圖示來源</a></p>
         <fieldset><legend>版型</legend>
@@ -131,8 +141,28 @@
         </div>
       </div>
     </section>
-    <details><summary>版本紀錄</summary><p>v1.7.1 · 2026 年 12 月 28 日 · 隊名與應援團名分成兩行不再重疊，隊徽略為縮小。</p><p>v1.7.0 · 2026 年 12 月 28 日 · 應援團可從選單選或自己新增隊徽，保留最近 10 次生成，單張圖片可選特大、大、一般、小、特小；修正 A4 清單預覽會顯示成別張姓名的問題。</p><p>v1.6.0 · 2026 年 12 月 7 日 · A4 多張標籤新增 Word（DOCX）匯出，保留原本的 PDF 與預覽、邊界設定。</p><p>v1.5.0 · 2026 年 12 月 1 日 · 新增多張標籤清單、A4 自動排版、多頁 PDF、可調整邊界與間距、備份匯入。</p><p>v1.3.2 · 2026 年 11 月 29 日 · 更換富邦悍將、中信兄弟與兄弟象隊徽。</p><p>v1.3.1 · 2026 年 11 月 29 日 · 新增網站製作署名。</p><p>v1.3.0 · 2026 年 11 月 29 日 · 加粗姓名、放大隊徽、新增應援團名及活動年份。</p><p>v1.2.0 · 2026 年 11 月 29 日 · 中職現役與歷史隊徽、商家圖示及雙區自訂圖檔。</p><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
+    <details><summary>版本紀錄</summary><p>v1.8.0 · 2026 年 12 月 28 日 · 上傳的圖片自動去背成透明 PNG，並存進「我的圖庫」，可改名、調整去背、再次使用或刪除；JSON 備份包含圖庫。</p><p>v1.7.1 · 2026 年 12 月 28 日 · 隊名與應援團名分成兩行不再重疊，隊徽略為縮小。</p><p>v1.7.0 · 2026 年 12 月 28 日 · 應援團可從選單選或自己新增隊徽，保留最近 10 次生成，單張圖片可選特大、大、一般、小、特小；修正 A4 清單預覽會顯示成別張姓名的問題。</p><p>v1.6.0 · 2026 年 12 月 7 日 · A4 多張標籤新增 Word（DOCX）匯出，保留原本的 PDF 與預覽、邊界設定。</p><p>v1.5.0 · 2026 年 12 月 1 日 · 新增多張標籤清單、A4 自動排版、多頁 PDF、可調整邊界與間距、備份匯入。</p><p>v1.3.2 · 2026 年 11 月 29 日 · 更換富邦悍將、中信兄弟與兄弟象隊徽。</p><p>v1.3.1 · 2026 年 11 月 29 日 · 新增網站製作署名。</p><p>v1.3.0 · 2026 年 11 月 29 日 · 加粗姓名、放大隊徽、新增應援團名及活動年份。</p><p>v1.2.0 · 2026 年 11 月 29 日 · 中職現役與歷史隊徽、商家圖示及雙區自訂圖檔。</p><p>v1.1.0 · 2026 年 11 月 29 日 · 壓克力球盒銘牌、三欄排版、透明外緣與選填隊徽。</p><p>v1.0.1 · 2026 年 11 月 29 日 · 接上 Google Sheets 版型設定。</p><p>v1.0.0 · 2026 年 11 月 29 日 · 三款版型、即時預覽、PNG／SVG／A4 PDF 匯出。</p></details>
   </main>
+  <dialog id="cut-dialog" aria-labelledby="cut-title">
+    <h2 id="cut-title">調整去背</h2>
+    <div class="picture-pair">
+      <figure><img id="cut-before" class="checker" alt="原圖"><figcaption>原圖</figcaption></figure>
+      <figure><img id="cut-after" class="checker" alt="調整後"><figcaption>調整後</figcaption></figure>
+    </div>
+    <div class="themes">
+      <label class="option"><input type="radio" name="cut-mode" value="cut"><span>去背</span></label>
+      <label class="option"><input type="radio" name="cut-mode" value="original"><span>用原圖</span></label>
+    </div>
+    <label for="cut-strength">去背強度 <span id="cut-value"></span></label>
+    <input id="cut-strength" type="range" min="0" max="100">
+    <p class="hint">底色沒去乾淨就調高，圖案被吃掉就調低。</p>
+    <label class="cut-check"><input id="cut-inside" type="checkbox"> 圖案內部的底色也去掉（例如 O、口 中間的空格）</label>
+    <div class="cheer-actions">
+      <button type="button" id="cut-apply">套用</button>
+      <button type="button" id="cut-reset">恢復自動設定</button>
+      <button type="button" id="cut-cancel">取消</button>
+    </div>
+  </dialog>
   <footer class="wrap">
     <p class="hint">車城國小資訊老師製作</p>
   </footer>

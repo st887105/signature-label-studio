@@ -1,22 +1,26 @@
-// 自訂應援團與生成紀錄存在這個瀏覽器的 IndexedDB，不佔用 A4 清單的 localStorage 空間。
-const DATABASE = 'signature-label-studio';
-let opening;
+// 自訂應援團、生成紀錄與上傳過的圖片存在這個瀏覽器的 IndexedDB，不佔用 A4 清單的 localStorage 空間。
+// 圖片獨立一個資料庫：不必升級舊資料庫的版本，其他分頁還開著舊版網站或退回舊版時都不受影響。
+const databases = {
+  'signature-label-studio': ['history', 'cheer'],
+  'signature-label-pictures': ['pictures']
+};
+const opening = new Map();
 
-function open() {
-  opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('history', { keyPath: 'id' });
-      request.result.createObjectStore('cheer', { keyPath: 'id' });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  return opening;
+function open(store) {
+  const name = Object.keys(databases).find(key => databases[key].includes(store));
+  if (!opening.has(name)) {
+    opening.set(name, new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, 1);
+      request.onupgradeneeded = () => databases[name].forEach(item => request.result.createObjectStore(item, { keyPath: 'id' }));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }));
+  }
+  return opening.get(name);
 }
 
 async function run(store, mode, work) {
-  const database = await open();
+  const database = await open(store);
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(store, mode);
     const request = work(transaction.objectStore(store));

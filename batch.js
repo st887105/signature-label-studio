@@ -137,7 +137,7 @@ async function makePrint(format='pdf'){
   }catch(e){console.error(e);el('a4-message').textContent='A4 PDF 產生失敗，請檢查圖示來源後重試。';}
   finally{busy=false;el('a4-download').disabled=false;el('a4-download-word').disabled=false;}
 }
-function setupBatch(getData){
+function setupBatch(getData,pictures){
   current=getData;
   try{
     const old=JSON.parse(localStorage.getItem(STORAGE)||'null');
@@ -146,16 +146,29 @@ function setupBatch(getData){
   }catch{}
   el('batch-add').addEventListener('click',()=>{items.push(normalize(current()));const d=layout();page=d.count?Math.ceil(items.length/d.count)-1:0;redraw();});
   el('batch-clear').addEventListener('click',()=>{if(items.length&&confirm('確定清空 A4 標籤清單嗎？建議先備份 JSON。')){items=[];page=0;redraw();}});
-  el('batch-save').addEventListener('click',()=>download(new Blob([JSON.stringify({version:1,items,margins:opts()},null,2)],{type:'application/json'}),'signature-label-list.json'));
+  el('batch-save').addEventListener('click',()=>{
+    const saved=pictures.list();
+    const blob=new Blob([JSON.stringify({version:1,items,margins:opts(),pictures:saved},null,2)],{type:'application/json'});
+    download(blob,'signature-label-list.json');
+    el('a4-message').textContent=`已下載備份：標籤 ${items.length} 張、圖庫圖片 ${saved.length} 張（${(blob.size/1e6).toFixed(1)} MB）。`;
+  });
   el('batch-import').addEventListener('change',async event=>{
     const file=event.target.files?.[0];if(!file)return;
     try{
       const data=JSON.parse(await file.text());
       if(!Array.isArray(data.items)||data.items.length>5000)throw Error('清單格式錯誤或超過 5,000 張');
-      if(items.length&&!confirm('匯入會取代現有標籤清單，確定繼續嗎？'))return;
-      items=data.items.map(normalize);page=0;
-      if(data.margins)for(const k of keys)if(data.margins[k]!==undefined)el('a4-'+k).value=limits(data.margins[k]);
-      redraw();
+      const incoming=Array.isArray(data.pictures)?data.pictures:[];
+      // 只有圖庫的備份不動現有清單。
+      if(data.items.length||!incoming.length){
+        if(items.length&&!confirm('匯入會取代現有標籤清單，確定繼續嗎？'))return;
+        items=data.items.map(normalize);page=0;
+        if(data.margins)for(const k of keys)if(data.margins[k]!==undefined)el('a4-'+k).value=limits(data.margins[k]);
+        redraw();
+      }
+      if(incoming.length){
+        const added=await pictures.merge(incoming);
+        el('a4-message').textContent=`匯入完成，圖庫新增 ${added} 張圖片。`;
+      }
     }catch(e){el('a4-message').textContent='匯入失敗：'+e.message;}
     finally{event.target.value='';}
   });

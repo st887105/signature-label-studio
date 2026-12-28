@@ -1,5 +1,5 @@
 import { getSize } from './sizes.js?v=1.7.0';
-import { keepRecent, newId, readAll, remove, saveRecent } from './store.js?v=1.7.0';
+import { keepRecent, newId, readAll, remove, saveRecent } from './store.js?v=1.8.0';
 
 export const LIMIT = 10;
 const list = document.getElementById('history-list');
