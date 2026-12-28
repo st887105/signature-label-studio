@@ -39,7 +39,7 @@ export function setupCheer({ field, teamChoice, pictures, onChange, onLoading })
     const known = new Set(saved.map(record => record.id));
     const uploaded = pictures.options('應援團').filter(item => item.group === '上傳的應援團圖' && !known.has(item.key)
       && !saved.some(record => record.logo && pictures.keyOf(record.logo) === item.key))
-      .map(item => ({ id: item.key, name: item.name.slice(0, field.maxLength), label: item.name, club: '', group: item.group, remote: true }));
+      .map(item => ({ id: item.key, name: item.text.length <= field.maxLength ? item.text : '', label: item.name, club: '', group: item.group, remote: true }));
     return [...builtIn, ...added, ...uploaded];
   }
 
@@ -73,7 +73,7 @@ export function setupCheer({ field, teamChoice, pictures, onChange, onLoading })
 
   async function apply(item) {
     const request = ++logoRequest;
-    if (item) field.value = item.name;
+    if (item?.name) field.value = item.name;
     else if (field.value === lastDefault) field.value = '';
     lastDefault = item?.name || '';
     logo = item?.logo || '';

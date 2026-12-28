@@ -1,15 +1,13 @@
 import { setupBatch } from './batch.js?v=1.10.0';
-import { setupCheer } from './cheer.js?v=1.10.0';
+import { setupCheer } from './cheer.js?v=1.10.1';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.9.0';
 import { makeLabel } from './label.js?v=1.9.0';
-import { setupPictures } from './pictures.js?v=1.10.0';
+import { setupPictures } from './pictures.js?v=1.10.1';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { teams, brands } from './catalog.js?v=1.10.0';
 
-// 相機、截圖與通訊軟體自動取的檔名。
-const CAMERA_NAME = /^(未命名圖片$|img[_\-\d]|dsc[_\-\d]|pxl_|image|screenshot|螢幕|截圖|line_|messenger|[\d\s_\-.()]+$)/i;
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
 const preview = document.getElementById('preview');
 const status = document.getElementById('status');
@@ -177,15 +175,14 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
 
   async function chooseUploaded(value) {
     const request = uploadRequest;
-    const name = menu.selectedOptions[0].text;
+    const text = pictures.options(kind).find(item => item.key === value)?.text || '';
     presetRequest++;
     presetImage = '';
     preset = '';
     link.hidden = true;
     waiting = value;
     setCustom('');
-    // 相機或截圖的檔名不帶進標籤文字。
-    fill(CAMERA_NAME.test(name) ? '' : name);
+    fill(text.length <= field.maxLength ? text : '');
     status.textContent = '圖片載入中，請稍候。';
     render();
     pendingImages++;

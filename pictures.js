@@ -8,6 +8,8 @@ const WORK_SIZE = 1000;
 const IMAGE_SIZE = 600;
 const NAME_LENGTH = 40;
 const KINDS = ['隊徽', '商家／活動', '應援團'];
+// 像檔名的名稱（相機、截圖、logo3、含底線或副檔名）只列在選單，不帶進標籤文字。
+const FILE_NAME = /_|\.(svg|png|jpe?g|webp|gif|heic|pdf|psd|ai)$|^未命名圖片$|^(img|dsc|pxl|image|logo|upload|download|screenshot|螢幕|截圖|line|messenger)[\s\-\d]*$|^[\d\s\-.()]+$/i;
 const isImage = value => typeof value === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
 
 function newCanvas(width, height) {
@@ -484,7 +486,7 @@ export function setupPictures({ use }) {
 
   // 選單裡的上傳圖：共用圖庫的在前（同用途優先），只存在這台裝置的在後。代號開頭分辨來源。
   function options(kind, hidden = []) {
-    const row = (item, key, group) => ({ key, name: item.name, group });
+    const row = (item, key, group) => ({ key, name: item.name, text: FILE_NAME.test(item.name) ? '' : item.name, group });
     const live = shared.enabled ? shared.list().filter(item => !hidden.includes(item.id)) : [];
     // 已共用的只列共用那張；清單還沒讀到時，先列這台裝置存的。
     const local = sorted().filter(record => !record.shared || (!shared.isLoaded() && !hidden.includes(record.shared.id)));
