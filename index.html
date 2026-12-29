@@ -118,12 +118,6 @@
         <p id="status" role="status"></p>
       </section>
     </div>
-    <section class="batch-workspace" aria-labelledby="history-title">
-      <h2 id="history-title">最近 20 次生成</h2>
-      <p class="hint">下載單張、加入 A4 清單或下載整份 A4 都會記下來。內容和尺寸都相同的標籤只留一筆。按「重新編輯」，整張標籤會回到最上方，每個欄位和尺寸都能再改。紀錄存在這個瀏覽器。</p>
-      <p id="history-message" class="hint" role="status"></p>
-      <div id="history-list" class="row-list"></div>
-    </section>
     <section class="batch-workspace" id="batch-workspace" aria-labelledby="batch-title">
       <div class="batch-heading"><div><h2 id="batch-title">多張標籤與 A4 自動排版</h2><p class="hint">先在上方完成單張設計，按「加入 A4 清單」即可持續新增。每張可個別改尺寸、編輯、複製、排序與刪除，同一頁可以混放不同尺寸。</p></div>
         <button id="batch-add" type="button">＋ 加入 A4 清單</button>
@@ -163,6 +157,12 @@
           <p class="hint">PDF／Word 固定 A4 210 × 297 mm，每張標籤照清單上的尺寸輸出；Word 以整頁圖片保留排版，文字請先在網站編輯。預覽依毫米比例排列。列印請選「實際大小／100%」，勿勾選符合頁面。請留意印表機的不可列印邊界。</p>
         </div>
       </div>
+    </section>
+    <section class="batch-workspace" aria-labelledby="history-title">
+      <h2 id="history-title">最近 20 次生成</h2>
+      <p class="hint">下載單張、加入 A4 清單或下載整份 A4 都會記下來。內容和尺寸都相同的標籤只留一筆。按「重新編輯」，整張標籤會回到最上方，每個欄位和尺寸都能再改。紀錄存在這個瀏覽器。</p>
+      <p id="history-message" class="hint" role="status"></p>
+      <div id="history-list" class="row-list"></div>
     </section>
   </main>
   <dialog id="cut-dialog" aria-labelledby="cut-title">
