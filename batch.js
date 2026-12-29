@@ -91,6 +91,9 @@ function makeRow(item){
   const edit=rowButton('編輯','編輯這張標籤',()=>{
     if(opened.has(item))opened.delete(item);else opened.add(item);
     showEditor();
+    // An editor opened near the bottom of the list would unfold out of sight.
+    const list=el('batch-list').getBoundingClientRect(),row=editor.parentElement.getBoundingClientRect();
+    if(!editor.hidden&&row.bottom>list.bottom)el('batch-list').scrollTop+=Math.min(row.bottom-list.bottom,row.top-list.top);
   });
   const showEditor=()=>{
     const open=opened.has(item);
