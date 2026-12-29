@@ -213,14 +213,32 @@ function renderTeam(section, colors, theme) {
 const isLatin = value => /^[\x20-\x7e]+$/u.test(value);
 const nameSize = (value, pink) => isLatin(value) ? (pink ? 12 : 10.65) : (pink ? 12.6 : 10.3);
 
-// 姓名短、格子有空位時，把多的寬度讓給活動名稱，姓名大小不變。
+// Reserve space for the actual name, including the outer stroke and italics.
+// The SVG viewport fits each portrait uniformly, including wide hand gestures.
+function fitPortrait(name,photo,team,theme){
+  const latin=isLatin(name.value);
+  const cap=name.number?7.65:nameSize(name.value,theme==='pink');
+  measure.font=`${latin?'italic':'normal'} 900 100px ${latin?latinNameFont:font}`;
+  const metrics=measure.measureText(name.value);
+  const ink=Math.max(metrics.width,2*(metrics.actualBoundingBoxRight-metrics.width/2),
+    2*(metrics.actualBoundingBoxLeft+metrics.width/2))*cap/100;
+  const limit=team?.secondLogo?13.7:16.6;
+  const reserved=Math.min(limit,Math.max(11.5,ink));
+  name.available=reserved;
+  const left=37.5+reserved/2+(latin?2.05:1.65);
+  const right=team?(team.secondLogo?57.7:60.25):71.3;
+  const width=Math.min(16.5,right-left);
+  photo.start=left+Math.min(1.1,(right-left-width)/2);
+  photo.width=width;
+  if(team)Object.assign(team,{start:right+.32,width:71.65-right-.32});
+}
 function renderSection(section, colors, theme) {
   const { type, value, start, width } = section;
   if (type === 'source') return renderSource(section, colors, theme);
   if (type === 'team') return renderTeam(section, colors, theme);
-  if (type === 'photo') return `<image class="portrait" href="${value}" x="${start+.35}" y="1.55" width="${width-.7}" height="14.9" preserveAspectRatio="${section.head ? "xMidYMid" : "xMidYMax"} meet"/>`;
+  if (type === 'photo') return `<image class="portrait" href="${value}" x="${start}" y="1.5" width="${width}" height="15" preserveAspectRatio="${section.head ? "xMidYMid" : "xMidYMax"} meet"/>`;
   const latin = isLatin(value);
-  const available = width - (theme === 'pink' ? 3.15 : 3.9);
+  const available = section.available ?? (width - (theme === 'pink' ? 3.15 : 3.9));
   measure.font = `900 100px ${latin ? latinNameFont : font}`;
   const numberSize = Math.min(2.65, available * 62 / Math.max(1,measure.measureText(value).width));
   const caption = section.number ? textLine(section.number,37.5,13.55,available,numberSize,colors.ink,{family:latinNameFont,italic:true}) : '';
@@ -249,9 +267,8 @@ export function makeLabel(data) {
     const side = photo && team ? (team.secondLogo ? 25 : 22.5) : source || team ? 19 : photo ? 14 : 0;
     Object.assign(name,{start:3.7+side,width:67.6-2*side,number:number?'#'+number:''});
     if(source) Object.assign(source,{start:3.7,width:side});
-    const pw = team ? 10.7 : side;
-    if(photo) Object.assign(photo,{start:71.3-side,width:pw});
-    if(team) Object.assign(team,{start:71.3-side+(photo?pw:0),width:side-(photo?pw:0)});
+    if(photo) fitPortrait(name,photo,team,data.theme);
+    else if(team) Object.assign(team,{start:71.3-side,width:side});
   } else {
     let left=3.7;
     for (const part of layout) {
@@ -267,7 +284,7 @@ export function makeLabel(data) {
     ? `<path d="${frame}" fill="url(#pink-checks)"/>
 <path d="M1 15.5Q10 18 22 16M50 16.6Q62 19 74 11" fill="none" stroke="#fff6f8" stroke-width=".43" opacity=".54" clip-path="url(#plaque-clip)"/>`
     : '';
-  const heart = data.theme === 'pink' && name
+  const heart = data.theme === 'pink' && name && !(photo && team)
     ? '<path d="M71.3 12.1c1-1 2.05-.05.78 1.2l-1.26 1.22-.72-1.48c-.61-1.29.66-1.78 1.2-.94Z" fill="none" stroke="#fff8ed" stroke-width=".3"/>'
     : '';
   const id = ++serial;
