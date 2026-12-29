@@ -63,11 +63,47 @@ export async function removeBackground(src,strength,manual,trim=1){
       ai=true;
     }finally{result.close?.()}
   }catch{}
+  if(!ai && !manual && src.startsWith("data:image/webp;base64,")) throw Error();
   if(!ai){
     const out=cut(analyse(pixels),{strength});
     if(out.removed<.005||out.removed>.94)throw Error();
     pixels.data.set(out.data);
   }
   ctx.putImageData(pixels,0,0);
+  if(!manual && src.startsWith('data:image/webp;base64,')){
+    const polygons=edges[src.slice(73,99)];
+    if(polygons){
+      ctx.save();
+      ctx.scale(w/120,h/170);
+      ctx.globalCompositeOperation='destination-out';
+      for(const [x,y,...points] of polygons){
+        ctx.beginPath(); ctx.moveTo(x,y);
+        for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
+        ctx.closePath();ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
   return {url:canvas.toDataURL('image/png'),ai};
 }
+
+// Coordinates on a 120 × 170 reference grid. Apply only to the matching
+// original WebP, so manual uploads and replacement photos stay intact.
+const edges = {
+"GjKPP84IAMCU1UCwOZGfpXP9/5":[[105,0,120,0,120,96,96,76,90,52,104,42]],
+"GjJ1HMsIAMCU2nmRXAAuoJwXT7":[[100,0,120,0,120,170,83,170,119,121,119,63,94,94,83,78,103,69]],
+"GhKVK8qIAMCUet48Hw30n8k++v":[[104,0,120,0,120,91,101,86,94,63,112,45]],
+"GkKfNdUIAMCU2IitiG/fivMo77":[[100,0,120,0,120,103,102,88,95,85,106,57,105,37]],
+"Gnp9KbwPAMCWUfQFMBTSGWworr":[[120,122,120,170,97,170,97,152,108,131]],
+"GhpNGMwIAMCWVt6FqwozWL2AF3":[[120,134,120,170,104,170,102,131]],
+"GkKdNcgIAMCWUG+Bqr34HvmB8j":[[120,126,120,170,100,170,108,142]],
+"GhLfTseIAMCWNrmDA7gbq8U6T+":[[120,104,120,170,79,170,85,140,94,114]],
+"Ghp5EssIAMCWNqDoEbABed8e10":[[120,103,120,170,102,170,96,146,100,125]],
+"GjKFHcwIAMCU1UCqMrGUhLHu7+":[[91,0,120,0,120,61,115,77,114,55,110,55,107,64,107,53,102,53,98,67,94,52]],
+"ymKLHMmZAMCU0Yn/Fw/QAXZa4L":[[0,0,31,0,26,22,15,100,0,107]],
+"GnqDIdqPAMCUAYOUm7Q9I85/IE":[[120,102,120,170,38,170,69,136,83,111]],
+"GhLNIMkIAMCWUAxjim2ikHQKiC":[[120,92,120,170,65,170,66,124,75,108,99,97]],
+"GlJ1BsIKAMCWMIkVELF5Q4r+yW":[[120,107,120,170,92,170,98,135]],
+"GhKjJ+EIAMCU0sqoJnif2XK9b5":[[0,0,25,0,14,44,12,88,26,104,0,96]],
+"GV2yaMQAYEsZ8xD5aQfkv5nfJ8":[[0,0,24,0,22,72,26,101,0,91]]
+};

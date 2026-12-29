@@ -49,14 +49,7 @@ function sections({ name, team, source, logo, brandLogo, cheer, year, brandId, c
     { type: 'team', value: team, cheer, weight: logo && cheerLogo ? 1.3 : .95, logo: logo || cheerLogo, secondLogo: logo && cheerLogo },
     { type: 'name', value: name, weight: 1.55 }
   ].filter(item => item.value || item.logo || item.year || item.cheer);
-  const total = visible.reduce((sum, item) => sum + item.weight, 0);
-  let start = 3.7;
-  return visible.map(item => {
-    const width = 67.6 * item.weight / total;
-    const section = { ...item, start, width };
-    start += width;
-    return section;
-  });
+  return visible;
 }
 
 // 內框可用高度（mm）。活動區的圖與文字整組置中，並依格子大小縮放。
@@ -203,16 +196,16 @@ function renderTeam(section, colors, theme) {
   const boxWidth = Math.min(secondLogo ? 21 : theme === 'pink' ? 17.1 : 16.7, width - (secondLogo ? 2 : 1.05));
   const boxHeight = count === 2 ? 9.9 : count === 1 ? 12.15 : 14.65;
   const y = count ? 1.5 : (18 - boxHeight) / 2;
-  const logos = [logo, secondLogo].filter(Boolean);
+  const logos = [secondLogo, logo].filter(Boolean);
   const gap = logos.length > 1 ? .7 : 0;
   const logoWidth = (boxWidth - gap) / Math.max(1, logos.length);
   const badge = logos.map((href, i) => `<image class="team-badge" href="${href}" x="${center - boxWidth / 2 + i * (logoWidth + gap)}" y="${y}" width="${logoWidth}" height="${boxHeight}" preserveAspectRatio="xMidYMid meet"/>`).join('');
   const outline = theme === 'pink' ? '#fff9ec' : 'none';
   const text = lines.map((line, i) => {
     // 隊名與應援團名各佔一行，間距需容納粉金版的白色描邊。
-    const baseline = logo ? (count === 2 ? 12.3 + i * 2.95 : 14.65) : (count === 2 ? 6.1 + i * 5.6 : 8.9);
+    const baseline = logo ? (count === 2 ? 11.95 + i * 2.65 : 14.65) : (count === 2 ? 6.1 + i * 5.6 : 8.9);
     const size = logo ? (count === 2 ? (i === 1 ? 2.1 : 2.9) : 3.34) : (i === 0 ? 5.2 : 4.2);
-    return textLine(line, center, baseline, width - 1.6, size, colors.ink, { outline, stroke: .46, italic: i === 1 });
+    return textLine(line, center, baseline, width - (count===2 && i===1 ? 2.55 : 1.8), size, colors.ink, { outline, stroke: .46, italic: i === 1 });
   }).join('');
   return badge + text;
 }
@@ -221,27 +214,18 @@ const isLatin = value => /^[\x20-\x7e]+$/u.test(value);
 const nameSize = (value, pink) => isLatin(value) ? (pink ? 12 : 10.65) : (pink ? 12.6 : 10.3);
 
 // 姓名短、格子有空位時，把多的寬度讓給活動名稱，姓名大小不變。
-function shareWidth(layout, pink) {
-  const source = layout.find(section => section.type === 'source' && section.value);
-  const name = layout.find(section => section.type === 'name');
-  if (!source || !name) return;
-  measure.font = `${isLatin(name.value) ? 'italic' : 'normal'} 900 100px ${isLatin(name.value) ? latinNameFont : font}`;
-  const spare = name.width - measure.measureText(name.value).width / 100 * nameSize(name.value, pink) - (pink ? 4.6 : 4.3);
-  const wanted = 3 * (textWidth(source.value) + 1.1) + 2.15 - source.width;
-  const extra = Math.min(spare, wanted, 5);
-  if (extra <= 0) return;
-  source.width += extra;
-  name.width -= extra;
-  layout.forEach(section => { if (section !== source) section.start += extra; });
-}
-
 function renderSection(section, colors, theme) {
   const { type, value, start, width } = section;
   if (type === 'source') return renderSource(section, colors, theme);
   if (type === 'team') return renderTeam(section, colors, theme);
+  if (type === 'photo') return `<image class="portrait" href="${value}" x="${start+.35}" y="1.55" width="${width-.7}" height="14.9" preserveAspectRatio="xMidYMax meet"/>`;
   const latin = isLatin(value);
   const available = width - (theme === 'pink' ? 3.15 : 3.9);
-  return textLine(value, start + width / 2, 8.95, available, nameSize(value, theme === 'pink'), colors.name, {
+  measure.font = `900 100px ${latin ? latinNameFont : font}`;
+  const numberSize = Math.min(2.65, available * 62 / Math.max(1,measure.measureText(value).width));
+  const caption = section.number ? textLine(section.number,37.5,13.55,available,numberSize,colors.ink,{family:latinNameFont,italic:true}) : '';
+  if (!value) return textLine(section.number,37.5,9,available,3,colors.ink);
+  return caption + textLine(value, 37.5, section.number ? 6.85 : 8.95, available, section.number ? 7.65 : nameSize(value, theme === 'pink'), colors.name, {
     outline: theme === 'pink' ? '#d50651' : colors.outline,
     italic: latin,
     stroke: latin ? .72 : .24,
@@ -252,27 +236,33 @@ function renderSection(section, colors, theme) {
 
 export function makeLabel(data) {
   const colors = themes[data.theme];
-  const layout = sections(data.jersey ? {...data,name:[data.name,'#'+String(data.jersey).replace(/^#/,'')].filter(Boolean).join(' ')} : data);
-  // The reference STANCAVE plaques reserve a narrow logo column and
-  // nearly half of the 75 mm plate for a bold, consistent name treatment.
-  if (data.theme === 'pink' && layout.length === 3 && layout[0].type === 'source' && layout[1].type === 'team' && layout[2].type === 'name') {
-    const widths = layout[1].secondLogo ? [20.6, 18.6, 28.4] : [22.1, 13.4, 32.1];
-    let left = 3.7;
-    layout.forEach((part, index) => { part.start = left; part.width = widths[index]; left += widths[index]; });
+  const parts = sections(data);
+  const source = parts.find(s=>s.type==='source');
+  const team = parts.find(s=>s.type==='team');
+  const number = String(data.jersey ?? '').trim().replace(/^#+/,'');
+  const name = parts.find(s=>s.type==='name') || (number ? {type:'name',value:''} : null);
+  const photo = /^data:image[/](webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(data.portrait||'')
+    ? {type:'photo',value:data.portrait} : null;
+  const layout = [source,name,photo,team].filter(Boolean);
+  if (name) {
+    // Equal margins keep the name centred even when one side is empty.
+    const side = photo && team ? (team.secondLogo ? 25 : 22.5) : source || team ? 19 : photo ? 14 : 0;
+    Object.assign(name,{start:3.7+side,width:67.6-2*side,number:number?'#'+number:''});
+    if(source) Object.assign(source,{start:3.7,width:side});
+    const pw = team ? 10.7 : side;
+    if(photo) Object.assign(photo,{start:71.3-side,width:pw});
+    if(team) Object.assign(team,{start:71.3-side+(photo?pw:0),width:side-(photo?pw:0)});
+  } else {
+    let left=3.7;
+    for (const part of layout) {
+      part.start=left;
+      part.width=67.6/layout.length;
+      left+=part.width;
+    }
   }
-  shareWidth(layout, data.theme === 'pink');
-  const photo=/^data:image[/](webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(data.portrait||'')
-    ? `<image class="portrait" href="${data.portrait}" x="3.6" y="1.5" width="14" height="15" preserveAspectRatio="xMidYMax meet"/>` : '';
-  if(photo)for(const part of layout){
-    part.start=18.4+(part.start-3.7)*52.9/67.6;
-    part.width*=52.9/67.6;
-  }
-  const rules = layout.slice(1).map(({ start }) =>
+  const rules = layout.slice(1).filter(part=>part!==photo&&!(photo&&part===team)).map(({start}) =>
     `<path d="M${start + .75} 2.95l-1.3 12.1" fill="none" stroke="${colors.divider}" stroke-width=".23"/>`).join('');
-  const name = layout.find(section => section.type === 'name');
-  const ribbon = name && data.theme !== 'white'
-    ? `<path d="M${Math.max(5, name.start - 6)} 15.6Q${name.start + 4} 12.65 ${name.start + 12} 14.65T69.9 14.35Q63 16.87 ${name.start + 12} 15.78Q${name.start + 2} 14.7 ${Math.max(5, name.start - 6)} 15.6Z" fill="${colors.wave}"/>`
-    : '';
+
   const pinkDecor = data.theme === 'pink' && layout.length
     ? `<path d="${frame}" fill="url(#pink-checks)"/>
 <path d="M1 15.5Q10 18 22 16M50 16.6Q62 19 74 11" fill="none" stroke="#fff6f8" stroke-width=".43" opacity=".54" clip-path="url(#plaque-clip)"/>`
@@ -298,10 +288,8 @@ ${pinkDecor}
 <path d="${frame}" transform="translate(1.2 1.02) scale(.968 .887)" fill="none" stroke="#e7b744" stroke-width=".28"/>
 <path d="M0 .75h22" transform="translate(11 0)" stroke="url(#label-highlight)" stroke-width=".28"/>
 <path d="M0 17.25h22" transform="translate(38 0)" stroke="url(#label-highlight)" stroke-width=".28"/>
-${ribbon}
 ${heart}
 ${rules}
-${photo}
 <g font-family="${font}">${layout.map(section => renderSection(section, colors, data.theme)).join('')}</g>
 </svg>`.replace(localIds, `$1$2-${id}`);
 }

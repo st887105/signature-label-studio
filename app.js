@@ -1,12 +1,12 @@
-import { setupBatch, toItem } from './batch.js?v=1.15.0';
+import { setupBatch, toItem } from './batch.js?v=1.17.0';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.12.0';
-import { makeLabel } from './label.js?v=1.15.0';
+import { makeLabel } from './label.js?v=1.17.0';
 import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
-import { removeBackground } from './portrait.js?v=1.16.0';
+import { removeBackground } from './portrait.js?v=1.17.0';
 import { teams, brands, cheerTeams } from './catalog.js?v=1.10.0';
 
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
@@ -42,7 +42,7 @@ function syncPhoto(value){
   original=value||'';
   portrait=value||'';
   dropPhoto.hidden=!portrait;
-  note.textContent=portrait?'已加入左側人像，文字可自行填寫。':'可上傳半身照，或從全中職啦啦隊名單點選照片。';
+  note.textContent=portrait?'已加入人像，文字可自行填寫。':'可上傳半身照，或從全中職啦啦隊名單點選照片。';
 }
 async function processPhoto(manual=false){
   if(!original)return;
@@ -204,7 +204,7 @@ function restoreState(state) {
   selection++;active='';picker.selectedIndex=0;
   syncPhoto(state.portrait);
   original=state.original||portrait;
-  jersey.value=state.jersey||'';
+  jersey.value=state.jersey??'';
   nameField.value = state.name;
   teamField.value = state.team;
   sourceField.value = state.source;
