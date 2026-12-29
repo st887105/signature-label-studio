@@ -1,10 +1,10 @@
-import { setupBatch, toItem } from './batch.js?v=1.11.0';
-import { setupCheer } from './cheer.js?v=1.11.0';
+import { setupBatch, toItem } from './batch.js?v=1.12.0';
+import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
-import { setupHistory } from './history.js?v=1.11.0';
+import { setupHistory } from './history.js?v=1.12.0';
 import { makeLabel } from './label.js?v=1.11.0';
-import { setupPictures } from './pictures.js?v=1.11.0';
+import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { teams, brands } from './catalog.js?v=1.10.0';
 
@@ -57,7 +57,7 @@ function labelData(state, teamImage, brandImage) {
   };
 }
 
-const currentData = () => labelData(readState(), teamImages.image(), brandImages.image());
+const currentData = () => ({ ...labelData(readState(), teamImages.image(), brandImages.image()), size: readState().size });
 
 async function stateLabel(state) {
   const [teamImage, brandImage] = await Promise.all([
@@ -71,9 +71,10 @@ const drawState = async state => makeLabel(await stateLabel(state));
 
 // 標籤內容的代碼：印出來一樣的標籤，不管從哪個選單選的，代碼都相同。
 function contentKey(label, size) {
+  const { size: listSize, ...content } = toItem(label);
   let a = 0x9e3779b9;
   let b = 0x41c6ce57;
-  for (const char of JSON.stringify([toItem(label), size])) {
+  for (const char of JSON.stringify([content, size || listSize])) {
     a = Math.imul(a ^ char.charCodeAt(0), 2654435761);
     b = Math.imul(b ^ char.charCodeAt(0), 1597334677);
   }
@@ -88,11 +89,11 @@ function listed(item) {
     brandPreset: item.brandId, brandCustom: item.brandId ? '' : item.brandLogo,
     cheerId: '', cheerLogo: item.cheerLogo,
     badge: !item.cheerLogo ? 'team' : item.logo ? 'both' : 'cheer',
-    theme: item.theme, size: 'm'
+    theme: item.theme, size: item.size
   };
 }
 
-const recordItems = (items, format) => remember.add(items.map(item => ({ plain: true, state: listed(item), format, key: contentKey(item, 'm') })));
+const recordItems = (items, format) => remember.add(items.map(item => ({ plain: true, state: listed(item), format, key: contentKey(item) })));
 
 function restoreState(state) {
   nameField.value = state.name;
@@ -108,7 +109,9 @@ function restoreState(state) {
   showSize();
   render();
   status.textContent = '已載入這筆紀錄，可以繼續編輯。';
-  document.querySelector('.workspace').scrollIntoView({ block: 'start' });
+  const workspace = document.querySelector('.workspace');
+  workspace.classList.add('reopened');
+  workspace.scrollIntoView({ block: 'start' });
 }
 
 function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
@@ -378,6 +381,7 @@ function render() {
 function showSize() {
   const size = getSize(sizePicker.querySelector(':checked').value);
   document.getElementById('size-caption').textContent = `${size.width} × ${size.height} mm`;
+  document.getElementById('batch-add').textContent = `＋ 加入 A4 清單（${size.label} ${size.width} × ${size.height} mm）`;
   document.getElementById('size-detail').textContent = `${size.label}：${describe(size)}。`
     + (size.id === 'xs' ? '列印後隊名與應援團名會很小，建議先試印。' : '');
 }
@@ -475,15 +479,15 @@ document.getElementById('clear-images').addEventListener('click', () => {
   render();
 });
 document.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', exportLabel));
-const remember = setupHistory({ draw: drawState, restore: restoreState, download: exportState });
+const remember = setupHistory({ restore: restoreState, download: exportState });
 const list = setupBatch(currentData, pictures, {
   isLoading: () => pendingImages > 0,
-  onAdd: item => remember.add([{ state: { ...readState(), size: 'm' }, format: 'a4', key: contentKey(item, 'm') }]),
+  onAdd: item => remember.add([{ state: readState(), format: 'a4', key: contentKey(item) }]),
   onPrint: (items, format) => recordItems(items, `a4-${format}`)
 });
 void bringOldList();
 
-// 之前加入 A4 清單的標籤沒有留下紀錄：第一次開啟新版且紀錄是空的時，補上清單最後 10 張。
+// 之前加入 A4 清單的標籤沒有留下紀錄：第一次開啟新版且紀錄是空的時，補上清單最後 20 張。
 async function bringOldList() {
   const done = 'signature-label-history-from-list';
   try {

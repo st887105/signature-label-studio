@@ -111,12 +111,6 @@ button.batch-small { font-size:12px; padding:4px 7px; }
 .sizes .size-bar { max-width:100%; border-radius:2px; background:#191613; }
 .sizes small { font-size:11px; color:#675b4b; }
 #size-detail { margin:9px 0 0; }
-.history-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.history-item { min-width:0; padding:12px; border:1px solid #e3d6be; border-radius:9px; background:#fff; }
-.history-item img { display:block; width:100%; height:auto; aspect-ratio:75 / 18; padding:0; margin-bottom:9px; }
-.history-item strong { font-size:13px; overflow-wrap:anywhere; }
-.history-item .hint { margin:3px 0 9px; }
-@media(max-width:760px){ .history-list { grid-template-columns:1fr; } }
 @media(max-width:520px){ .sizes { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 #cheer-panel label { font-size:14px; font-weight:650; }
 #cheer-name { font-size:16px; padding:10px 12px; }
@@ -158,3 +152,16 @@ dialog .cheer-actions { margin-top:18px; }
 .picture-item .hint { margin:2px 0 7px; font-size:12px; }
 #shared .cheer-actions { align-items:center; }
 #admin-link { font-size:13px; color:#745425; padding:6px 4px; }
+
+/* v1.12.0 Compact lists, sizes in the A4 list and automatic backups */
+.row-list { border-top:1px solid #e3d6be; }
+.list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 14px; padding:8px 2px; border-bottom:1px solid #e3d6be; }
+.list-row strong { font-size:14px; color:#28221c; overflow-wrap:anywhere; }
+.list-row .hint { margin:1px 0 0; overflow-wrap:anywhere; }
+.batch-size { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; font-weight:650; white-space:nowrap; }
+.batch-size select { width:auto; min-width:0; padding:6px 8px; font-size:14px; font-weight:400; }
+.backups { margin:0 0 20px; }
+#batch-message:empty, #backup-message:empty { display:none; }
+.warning { color:#9b2c17; font-weight:650; }
+@media(max-width:760px){ .workspace.reopened .output { order:-1; } }
+@media(max-width:520px){ .list-row { grid-template-columns:1fr; } }

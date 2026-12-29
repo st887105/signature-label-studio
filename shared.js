@@ -1,5 +1,5 @@
 import { SHARED_URL } from './config.js?v=1.9.1';
-import { newId, readAll, remove, save } from './store.js?v=1.11.0';
+import { newId, readAll, remove, save } from './store.js?v=1.12.0';
 
 const isImage = value => typeof value === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(value);
 const BATCH = 6;

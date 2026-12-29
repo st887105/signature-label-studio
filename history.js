@@ -1,7 +1,7 @@
 import { getSize } from './sizes.js?v=1.7.0';
-import { keepRecent, newId, readAll, remove, saveRecent } from './store.js?v=1.11.0';
+import { keepRecent, newId, readAll, remove, saveRecent } from './store.js?v=1.12.0';
 
-export const LIMIT = 10;
+export const LIMIT = 20;
 const LISTED = { a4: 'A4 清單', 'a4-pdf': 'A4 PDF', 'a4-docx': 'A4 Word', 'a4-before': '先前的 A4 清單' };
 const list = document.getElementById('history-list');
 const message = document.getElementById('history-message');
@@ -16,26 +16,11 @@ function button(label, action) {
   return element;
 }
 
-// 下載單張、加入 A4 清單與下載整份 A4 都會記錄，只留最近 10 張。內容完全相同的標籤會更新時間，不重複佔位。
-export function setupHistory({ draw, restore, download }) {
+// 下載單張、加入 A4 清單與下載整份 A4 都會記錄，只留最近 20 張。內容完全相同的標籤會更新時間，不重複佔位。
+export function setupHistory({ restore, download }) {
   let records = [];
-  let urls = [];
-
-  async function show(image, state) {
-    try {
-      const url = URL.createObjectURL(new Blob([await draw(state)], { type: 'image/svg+xml;charset=utf-8' }));
-      if (!image.isConnected) return URL.revokeObjectURL(url);
-      urls.push(url);
-      image.src = url;
-    } catch (error) {
-      console.error(error);
-      image.alt = '預覽無法載入';
-    }
-  }
 
   function render() {
-    urls.forEach(url => URL.revokeObjectURL(url));
-    urls = [];
     list.replaceChildren();
     if (!records.length) {
       const empty = document.createElement('p');
@@ -49,12 +34,9 @@ export function setupHistory({ draw, restore, download }) {
       const listed = LISTED[record.format];
       const type = listed ? 'png' : record.format;
       const words = [state.name, state.team, state.cheer].filter(Boolean).join(' · ') || state.source || '空白標籤';
-      const card = document.createElement('article');
-      card.className = 'history-item';
-      const image = document.createElement('img');
-      image.width = 750;
-      image.height = 180;
-      image.alt = `${state.name || words}的標籤預覽`;
+      const row = document.createElement('div');
+      row.className = 'list-row history-item';
+      const text = document.createElement('div');
       const title = document.createElement('strong');
       title.textContent = words;
       const detail = document.createElement('p');
@@ -79,9 +61,9 @@ export function setupHistory({ draw, restore, download }) {
           render();
         })
       );
-      card.append(image, title, detail, actions);
-      list.append(card);
-      void show(image, state);
+      text.append(title, detail);
+      row.append(text, actions);
+      list.append(row);
     }
   }
 

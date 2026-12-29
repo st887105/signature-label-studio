@@ -1,7 +1,7 @@
 import { analyse, bounds, cut, DEFAULT_STRENGTH } from './cutout.js?v=1.8.0';
 import { ADMIN_URL } from './config.js?v=1.9.1';
-import { setupShared } from './shared.js?v=1.11.0';
-import { newId, readAll, remove, save } from './store.js?v=1.11.0';
+import { setupShared } from './shared.js?v=1.12.0';
+import { newId, readAll, remove, save } from './store.js?v=1.12.0';
 
 const el = id => document.getElementById(id);
 const WORK_SIZE = 1000;

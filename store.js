@@ -1,9 +1,10 @@
-// 自訂應援團、生成紀錄與上傳過的圖片存在這個瀏覽器的 IndexedDB，不佔用 A4 清單的 localStorage 空間。
+// 自訂應援團、生成紀錄、A4 清單的自動備份與上傳過的圖片存在這個瀏覽器的 IndexedDB，不佔用 A4 清單的 localStorage 空間。
 // 圖片獨立一個資料庫：不必升級舊資料庫的版本，其他分頁還開著舊版網站或退回舊版時都不受影響。
 const databases = {
   'signature-label-studio': ['history', 'cheer'],
   'signature-label-pictures': ['pictures'],
-  'signature-label-shared': ['shared']
+  'signature-label-shared': ['shared'],
+  'signature-label-backups': ['lists']
 };
 const opening = new Map();
 

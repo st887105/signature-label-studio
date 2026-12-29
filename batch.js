@@ -1,19 +1,18 @@
 import { makeWord } from './word.js?v=1.7.0';
 import { makeLabel } from './label.js?v=1.11.0';
+import { setupBackups } from './backups.js?v=1.12.0';
+import { arrange, countSizes, grid, PAPER, sizeName } from './layout.js?v=1.12.0';
+import { getSize, sizes } from './sizes.js?v=1.7.0';
 
 const STORAGE='signature-label-batch-v1';
-const W=75,H=18,PW=210,PH=297;
+const {width:PW,height:PH}=PAPER;
 const keys=['top','right','bottom','left','gapX','gapY'];
-let items=[],page=0,busy=false,current=()=>({}),loading=()=>false,added=()=>{},printed=()=>{};
+let items=[],page=0,busy=false,backups=null,current=()=>({}),loading=()=>false,added=()=>{},printed=()=>{};
 const el=id=>document.getElementById(id);
 const limits=n=>Number.isFinite(Number(n))?Math.max(0,Math.min(50,Number(n))):5;
 const opts=()=>Object.fromEntries(keys.map(k=>[k,limits(el('a4-'+k).value)]));
-const layout=()=>{
-  const m=opts();
-  const cols=Math.max(0,Math.floor((PW-m.left-m.right+m.gapX+1e-8)/(W+m.gapX)));
-  const rows=Math.max(0,Math.floor((PH-m.top-m.bottom+m.gapY+1e-8)/(H+m.gapY)));
-  return {...m,cols,rows,count:cols*rows};
-};
+const layout=()=>arrange(items,opts());
+const mm=id=>{const {width,height}=getSize(id);return `${width}x${height}mm`;};
 const normalize=o=>({
  name:String(o.name||'').slice(0,24),team:String(o.team||'').slice(0,24),
  cheer:String(o.cheer||'').slice(0,24),source:String(o.source||'').slice(0,32),
@@ -21,9 +20,12 @@ const normalize=o=>({
  logo:typeof o.logo==='string'&&o.logo.startsWith('data:image/')?o.logo:'',
  brandLogo:typeof o.brandLogo==='string'&&o.brandLogo.startsWith('data:image/')?o.brandLogo:'',
  cheerLogo:typeof o.cheerLogo==='string'&&o.cheerLogo.startsWith('data:image/')?o.cheerLogo:'',
- brandId:String(o.brandId||'').slice(0,40)
+ brandId:String(o.brandId||'').slice(0,40),
+ // 舊清單沒有尺寸，都是 75 × 18 mm。
+ size:getSize(o.size).id
 });
 function backup(){
+  backups?.changed();
   try{localStorage.setItem(STORAGE,JSON.stringify({items,margins:opts()}));return true;}
   catch{return false;}
 }
@@ -36,8 +38,28 @@ function btn(label,cb){
   const b=document.createElement('button');b.type='button';b.className='batch-small';b.textContent=label;
   b.addEventListener('click',cb);return b;
 }
+// 全部同一種尺寸時多說明每頁幾欄幾列。
+function summary({pages,misfits}){
+  if(misfits.length){
+    const names=misfits.slice(0,3).map(i=>`第 ${i+1} 張（${sizeName(items[i].size)}）`).join('、');
+    return `${names}${misfits.length>3?`等 ${misfits.length} 張`:''}放不進邊界內，請把邊界調小，或把尺寸改小。`;
+  }
+  const total=`共 ${items.length} 張`,end=`共 ${pages.length} 頁`;
+  if(!items.length)return `${total}｜${end}`;
+  const [{size}]=items;
+  if(items.some(item=>item.size!==size))return `${total}（${countSizes(items)}）｜第 ${page+1} 頁 ${pages[page].length} 張｜${end}`;
+  const {cols,rows}=grid(getSize(size),opts());
+  return `${total}（${sizeName(size)}）｜每頁 ${cols} 欄 × ${rows} 列（最多 ${cols*rows} 張）｜${end}`;
+}
+function resize(i,size){
+  items[i].size=getSize(size).id;
+  const at=layout().pages.findIndex(part=>part.some(place=>place.index===i));
+  if(at>=0)page=at;
+  redraw();
+  document.querySelectorAll('.batch-size select')[i]?.focus({preventScroll:true});
+}
 function redraw(){
-  const ok=backup(), d=layout(),total=d.count?Math.max(1,Math.ceil(items.length/d.count)):1;
+  const ok=backup(), d=layout(),total=d.pages.length,ready=items.length>0&&!d.misfits.length;
   page=Math.max(0,Math.min(page,total-1));
   const list=el('batch-list');list.replaceChildren();
   if(!items.length){const p=document.createElement('p');p.className='hint';p.textContent='尚未加入標籤。請先設計單張，再按「加入 A4 清單」。';list.append(p);}
@@ -52,6 +74,12 @@ function redraw(){
       btn('複製',()=>{items.splice(i+1,0,{...item});redraw();}),
       btn('刪除',()=>{items.splice(i,1);redraw();})
     );header.append(title,controls);article.append(header);
+    const sizeRow=document.createElement('label'),sizeMenu=document.createElement('select');
+    sizeRow.className='batch-size';sizeRow.textContent='尺寸';
+    for(const size of sizes)sizeMenu.add(new Option(sizeName(size.id),size.id));
+    sizeMenu.value=item.size;
+    sizeMenu.addEventListener('change',()=>resize(i,sizeMenu.value));
+    sizeRow.append(sizeMenu);article.append(sizeRow);
     const visual=document.createElement('div');visual.className='batch-item-preview';visual.innerHTML=makeLabel(item);article.append(visual);
     const details=document.createElement('details');details.className='batch-edit';
     const summary=document.createElement('summary');summary.textContent='編輯這張標籤';details.append(summary);
@@ -68,25 +96,23 @@ function redraw(){
     select.value=item.theme;
     select.addEventListener('change',()=>{item.theme=select.value;redraw();});
     label.append(select);grid.append(label);details.append(grid);
-    details.append(btn('以目前上方設計取代這張（含圖檔）',()=>{if(waiting())return;items[i]=normalize(current());redraw();}));
+    details.append(btn('以目前上方設計取代這張（含圖檔與尺寸）',()=>{if(waiting())return;items[i]=normalize(current());redraw();}));
     article.append(details);list.append(article);
   });
   const sheet=el('a4-paper');sheet.replaceChildren();
-  if(d.count){
-    items.slice(page*d.count,(page+1)*d.count).forEach((item,i)=>{
-      const x=d.left+(i%d.cols)*(W+d.gapX),y=d.top+Math.floor(i/d.cols)*(H+d.gapY);
-      const span=document.createElement('div');span.className='a4-placed-label';
-      span.style.left=`${x/PW*100}%`;span.style.top=`${y/PH*100}%`;
-      span.style.width=`${W/PW*100}%`;span.style.height=`${H/PH*100}%`;
-      span.innerHTML=makeLabel(item);sheet.append(span);
-    });
+  for(const {index,x,y,width,height} of d.pages[page]){
+    const span=document.createElement('div');span.className='a4-placed-label';
+    span.style.left=`${x/PW*100}%`;span.style.top=`${y/PH*100}%`;
+    span.style.width=`${width/PW*100}%`;span.style.height=`${height/PH*100}%`;
+    span.innerHTML=makeLabel(items[index]);sheet.append(span);
   }
-  el('a4-stats').textContent=d.count?`共 ${items.length} 張｜每頁 ${d.cols} 欄 × ${d.rows} 列（最多 ${d.count} 張）｜共 ${total} 頁`:'邊界或間距太大，無法放入 75 × 18 mm 標籤。';
+  el('a4-stats').textContent=summary(d);
+  el('a4-stats').classList.toggle('warning',d.misfits.length>0);
   el('a4-page-label').textContent=`第 ${page+1}／${total} 頁`;
   el('a4-prev').disabled=page===0;el('a4-next').disabled=page>=total-1;
-  el('a4-download').disabled=busy||!items.length||!d.count;
-  el('a4-download-word').disabled=busy||!items.length||!d.count;
-  el('a4-message').textContent=ok?'清單與排版設定會自動保存在此瀏覽器；可另存 JSON 備份。':'瀏覽器儲存空間不足，請下載 JSON 清單備份。';
+  el('a4-download').disabled=busy||!ready;
+  el('a4-download-word').disabled=busy||!ready;
+  el('a4-message').textContent=ok?'清單與排版設定會自動保存，並自動備份在這個瀏覽器。':'清單太大，這個瀏覽器記不住。重新開啟後請從自動備份還原，或先下載 JSON 備份。';
 }
 function pt(mm){return (mm*72/25.4).toFixed(5);}
 function toPdf(images){
@@ -113,26 +139,22 @@ async function paintSvg(ctx,svg,x,y,w,h){
   finally{URL.revokeObjectURL(url);}
 }
 async function makePrint(format='pdf'){
-  const d=layout();if(!d.count||!items.length||busy)return;
+  const {pages,misfits}=layout();if(misfits.length||!items.length||busy)return;
   busy=true;redraw();
   try{
     const jpgs=[],copies=items.map(o=>({...o}));
-    for(let p=0;p<Math.ceil(copies.length/d.count);p++){
+    for(let p=0;p<pages.length;p++){
       const canvas=document.createElement('canvas');canvas.width=2480;canvas.height=3508;
       const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
       const sx=mm=>mm/PW*canvas.width,sy=mm=>mm/PH*canvas.height;
-      const part=copies.slice(p*d.count,(p+1)*d.count);
-      for(let i=0;i<part.length;i++){
-        const x=d.left+(i%d.cols)*(W+d.gapX),y=d.top+Math.floor(i/d.cols)*(H+d.gapY);
-        await paintSvg(ctx,makeLabel(part[i]),sx(x),sy(y),sx(W),sy(H));
-      }
+      for(const {index,x,y,width,height} of pages[p])await paintSvg(ctx,makeLabel(copies[index]),sx(x),sy(y),sx(width),sy(height));
       const b=await new Promise((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(Error('無法編碼頁面')),'image/jpeg',.98));
       jpgs.push(new Uint8Array(await b.arrayBuffer()));
       canvas.width=0;canvas.height=0;
-      el('a4-message').textContent=`正在產生 A4：${p+1}／${Math.ceil(copies.length/d.count)} 頁`;
+      el('a4-message').textContent=`正在產生 A4：${p+1}／${pages.length} 頁`;
     }
     const isWord=format==='docx';
-    download(isWord?makeWord(jpgs):toPdf(jpgs),`signature-label-A4-75x18mm.${format}`);
+    download(isWord?makeWord(jpgs):toPdf(jpgs),`signature-label-A4-${copies.every(o=>o.size===copies[0].size)?mm(copies[0].size):'mixed'}.${format}`);
     el('a4-message').textContent=`已產生 ${jpgs.length} 頁 A4 ${isWord?'Word':'PDF'}，列印時請選「實際大小／100%」，不要符合頁面。`;
     void printed(copies,format);
   }catch(e){console.error(e);el('a4-message').textContent='A4 PDF 產生失敗，請檢查圖示來源後重試。';}
@@ -145,17 +167,43 @@ function waiting(){
 }
 function setupBatch(getData,pictures,{isLoading,onAdd,onPrint}){
   current=getData;loading=isLoading;added=onAdd;printed=onPrint;
+  const setMargins=margins=>{for(const k of keys)if(margins?.[k]!==undefined)el('a4-'+k).value=limits(margins[k]);};
   try{
     const old=JSON.parse(localStorage.getItem(STORAGE)||'null');
     if(old&&Array.isArray(old.items))items=old.items.map(normalize);
-    if(old&&old.margins)for(const k of keys)if(old.margins[k]!==undefined)el('a4-'+k).value=limits(old.margins[k]);
+    if(old)setMargins(old.margins);
   }catch{}
-  el('batch-add').addEventListener('click',()=>{if(waiting())return;const item=normalize(current());items.push(item);void added(item);const d=layout();page=d.count?Math.ceil(items.length/d.count)-1:0;redraw();});
-  el('batch-clear').addEventListener('click',()=>{if(items.length&&confirm('確定清空 A4 標籤清單嗎？建議先備份 JSON。')){items=[];page=0;redraw();}});
+  const saveList=(list,saved)=>{
+    const blob=new Blob([JSON.stringify({version:1,...list,pictures:saved},null,2)],{type:'application/json'});
+    download(blob,'signature-label-list.json');
+    return blob;
+  };
+  backups=setupBackups({
+    read:()=>({items:items.map(o=>({...o})),margins:opts()}),
+    download:({items,margins})=>saveList({items,margins},[]),
+    restore:record=>{
+      const kept=backups.works()?'現在的清單會先留一份在自動備份。':'';
+      if(items.length&&!confirm(`還原會用這份備份（${record.items.length} 張）取代現在的 ${items.length} 張標籤。${kept}確定還原嗎？`))return;
+      void backups.keep();
+      items=record.items.map(normalize);setMargins(record.margins);page=0;redraw();
+      el('batch-message').textContent=`已還原 ${items.length} 張標籤。`;
+    }
+  });
+  el('batch-add').addEventListener('click',()=>{
+    if(waiting())return;
+    const item=normalize(current());items.push(item);void added(item);
+    page=layout().pages.length-1;redraw();
+    el('batch-message').textContent=`已加入第 ${items.length} 張：${sizeName(item.size)}。`;
+  });
+  el('batch-clear').addEventListener('click',()=>{
+    const kept=backups.works()?'清空前的內容會留在自動備份。':'自動備份沒有成功，建議先下載 JSON 備份。';
+    if(!items.length||!confirm(`確定清空 A4 標籤清單嗎？${kept}`))return;
+    void backups.keep();
+    items=[];page=0;redraw();el('batch-message').textContent='清單已清空。';
+  });
   el('batch-save').addEventListener('click',()=>{
     const saved=pictures.backup();
-    const blob=new Blob([JSON.stringify({version:1,items,margins:opts(),pictures:saved},null,2)],{type:'application/json'});
-    download(blob,'signature-label-list.json');
+    const blob=saveList({items,margins:opts()},saved);
     el('a4-message').textContent=`已下載備份：標籤 ${items.length} 張、圖庫圖片 ${saved.length} 張（${(blob.size/1e6).toFixed(1)} MB）。`;
   });
   el('batch-import').addEventListener('change',async event=>{
@@ -167,9 +215,8 @@ function setupBatch(getData,pictures,{isLoading,onAdd,onPrint}){
       // 只有圖庫的備份不動現有清單。
       if(data.items.length||!incoming.length){
         if(items.length&&!confirm('匯入會取代現有標籤清單，確定繼續嗎？'))return;
-        items=data.items.map(normalize);page=0;
-        if(data.margins)for(const k of keys)if(data.margins[k]!==undefined)el('a4-'+k).value=limits(data.margins[k]);
-        redraw();
+        void backups.keep();
+        items=data.items.map(normalize);page=0;setMargins(data.margins);redraw();
       }
       if(incoming.length){
         const added=await pictures.merge(incoming);
