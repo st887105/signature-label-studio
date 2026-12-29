@@ -187,3 +187,9 @@ dialog .cheer-actions { margin-top:18px; }
   .batch-row .batch-actions { grid-column:1 / -1; }
   .batch-row .batch-small { flex:1; min-height:36px; font-size:14px; }
 }
+
+.label-kind {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:14px;padding:4px;border-radius:10px;background:#eee8dc}
+.label-kind button {font-size:16px;font-weight:700;min-height:44px;background:transparent;color:#584b3b;border:1px solid transparent}
+.label-kind button[aria-pressed="true"] {background:#35281d;color:#fff2d0;box-shadow:0 2px 5px #39231326}
+#roster-fields>label,#squad-fields>label {display:block;margin:15px 0 6px;font-size:14px;font-weight:650}
+#girl-list{margin-top:7px}

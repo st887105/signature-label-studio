@@ -1,5 +1,5 @@
 import { profile,framed } from './framing.js?v=1.18.0';
-import { setupBatch, toItem } from './batch.js?v=1.19.1';
+import { setupBatch, toItem } from './batch.js?v=1.20.0';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
@@ -31,6 +31,29 @@ const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, pict
 // 目前編輯器的完整狀態。紀錄存的就是這份，圖庫圖片只存代號，自訂圖檔存圖片本身。
 const byId=id=>document.getElementById(id);
 const jersey=byId('jersey');
+const drafts=new Map();
+let kind=window.self===window.top?'player':'cheer';
+function showKind(next){
+  kind=next;
+  const player=next==='player';
+  for(const button of document.querySelectorAll('[data-kind]'))button.setAttribute('aria-pressed',String(button.dataset.kind===kind));
+  byId('roster-fields').hidden=byId('squad-fields').hidden=player;
+  byId('kind-info').textContent=player?'輸入球員姓名、背號，選擇現役或歷史隊徽。可直接製作純文字標籤，也可上傳照片。':'從名單帶入姓名、背號、人像和隊徽，也可自行輸入。';
+  document.querySelector('label[for="name"]').textContent=player?'球員姓名':'姓名';
+  document.querySelector('label[for="portrait"]').textContent=player?'球員人像（選填）':'女孩人像（選填）';
+  nameField.placeholder=player?'例：陳傑憲':'例：維尼';
+}
+function switchKind(next){
+  if(next===kind)return;
+  drafts.set(kind,readState());
+  const draft=drafts.get(next);
+  restoreState(draft||{kind:next,name:'',team:'',cheer:'',source:'',year:'',jersey:'',portrait:'',original:'',teamPreset:'',brandPreset:'',teamCustom:'',brandCustom:'',cheerId:'',cheerLogo:'',badge:'team',theme:'black',size:sizePicker.querySelector(':checked').value},true);
+  if(draft?.resumePhoto && draft.active && !draft.original){
+    const row=rows.find(r=>key(r)===draft.active);
+    if(row)void window.setLabelGirl(row);
+  }else if(draft?.resumePhoto && draft.original)void processPhoto(false,true);
+}
+for(const button of document.querySelectorAll('[data-kind]'))button.onclick=()=>switchKind(button.dataset.kind);
 jersey.oninput=render;
 let original='',selection=0,processing=false;
 let portrait='', photoRequest=0;
@@ -58,7 +81,7 @@ function syncPhoto(value){
   original=value||'';
   portrait=value||'';
   dropPhoto.hidden=!portrait;
-  note.textContent=portrait?'已加入人像，文字可自行填寫。':'可上傳半身照，或從全中職啦啦隊名單點選照片。';
+  note.textContent=portrait?'已加入人像，文字可自行填寫。':kind==='player'?'可省略照片，保留姓名、背號與隊徽。':'可上傳半身照，或從全中職啦啦隊名單點選照片。';
 }
 async function processPhoto(manual=false,reuse=false){
   if(!original)return;
@@ -116,6 +139,7 @@ picker.onchange=()=>{const r=rows.find(r=>key(r)===picker.value);if(r)window.set
 window.setLabelGirl=async(r,photo)=>{
   const group=squad(r);
   if(!group)return;
+  switchKind('cheer');
   const id=++selection;
   active=key(r);search.value='';options();
   syncPhoto('');
@@ -159,7 +183,7 @@ function readState() {
   const team = teamImages.state();
   const brand = brandImages.state();
   return {
-    frame:framing.value,crop,original, jersey:jersey.value.trim(), portrait, name: nameField.value.trim(),
+    kind,active,resumePhoto:processing,frame:framing.value,crop,original, jersey:jersey.value.trim(), portrait, name: nameField.value.trim(),
     team: teamField.value.trim(),
     source: sourceField.value.trim(),
     cheer: cheerField.value.trim(),
@@ -178,7 +202,7 @@ function labelData(state, teamImage, brandImage) {
   const { name, team, source, cheer, year, theme, badge, cheerLogo } = state;
   return {
     name, team, source, cheer, year, theme,
-    crop:state.crop, frame:state.frame, original:state.original, jersey:state.jersey, portrait: state.portrait, logo: badge === 'cheer' ? '' : teamImage,
+    kind:state.kind||((state.cheer||state.cheerLogo)?'cheer':'player'),crop:state.crop, frame:state.frame, original:state.original, jersey:state.jersey, portrait: state.portrait, logo: badge === 'cheer' ? '' : teamImage,
     cheerLogo: badge === 'team' ? '' : cheerLogo,
     brandLogo: brandImage,
     brandId: !state.brandCustom && brandImage ? state.brandPreset : ''
@@ -212,7 +236,7 @@ function contentKey(label, size) {
 // A4 清單存的是成品資料，換回編輯器看得懂的狀態：圖片當成自訂圖，內建商家圖保留選項。
 function listed(item) {
   return {
-    crop:item.crop, frame:item.frame, original:item.original, jersey:item.jersey, portrait: item.portrait, name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
+    kind:item.kind,crop:item.crop, frame:item.frame, original:item.original, jersey:item.jersey, portrait: item.portrait, name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
     teamPreset: '', teamCustom: item.logo,
     brandPreset: item.brandId, brandCustom: item.brandId ? '' : item.brandLogo,
     cheerId: '', cheerLogo: item.cheerLogo,
@@ -223,8 +247,11 @@ function listed(item) {
 
 const recordItems = (items, format) => remember.add(items.map(item => ({ plain: true, state: listed(item), format, key: contentKey(item) })));
 
-function restoreState(state) {
-  selection++;active='';picker.selectedIndex=0;
+function restoreState(state, switching=false) {
+  const next=state.kind||((state.cheer||state.cheerLogo||state.cheerId)?'cheer':'player');
+  if(!switching && next!==kind)drafts.set(kind,readState());
+  showKind(next);
+  selection++;active=state.active||'';search.value='';options();
   syncPhoto(state.portrait);
   original=state.original||portrait;crop=state.crop||[0,0];frameControls(original,state.frame||'half');
   jersey.value=state.jersey??'';
@@ -240,6 +267,7 @@ function restoreState(state) {
   cheerChoice.restore(state);
   showSize();
   render();
+  if(switching){status.textContent='';return}
   status.textContent = '已載入這筆紀錄，可以繼續編輯。';
   const workspace = document.querySelector('.workspace');
   workspace.classList.add('reopened');
@@ -631,6 +659,8 @@ async function bringOldList() {
     console.error(error);
   }
 }
+showKind(kind);
+syncPhoto('');
 showSize();
 render();
 void loadThemes();

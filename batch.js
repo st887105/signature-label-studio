@@ -14,6 +14,7 @@ const opts=()=>Object.fromEntries(keys.map(k=>[k,limits(el('a4-'+k).value)]));
 const layout=()=>arrange(items,opts());
 const mm=id=>{const {width,height}=getSize(id);return `${width}x${height}mm`;};
 const normalize=o=>({
+ kind:o.kind||((o.cheer||o.cheerLogo)?'cheer':'player'),
  frame:o.frame==="head"?"head":"half", crop:Array.isArray(o.crop)?o.crop.slice(0,2):[0,0],
  original:typeof o.original==='string'?o.original:'',jersey:String(o.jersey??'').slice(0,8),
  portrait:typeof o.portrait==="string"?o.portrait:"",
@@ -57,7 +58,7 @@ function summary({pages,misfits}){
 // 清單一張一行。改文字、版型或尺寸時只更新那一行，正在輸入的欄位、捲動位置和游標都不會被打斷。
 const opened=new WeakSet(),rows=new Map();
 const THEMES=[['black','黑金'],['pink','粉金'],['white','白金']];
-const FIELDS=[['name','姓名',24],['team','隊伍',24],['cheer','應援團名',24],['source','來源／活動',32],['year','年份',4]];
+const FIELDS=[['name','姓名',24],['jersey','背號',8],['team','隊伍',24],['cheer','應援團名',24],['source','來源／活動',32],['year','年份',4]];
 function rowButton(label,name,cb){
   const b=btn(label,cb);b.dataset.act=name;b.title=name;b.setAttribute('aria-label',name);return b;
 }

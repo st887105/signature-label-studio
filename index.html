@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
-  <link rel="stylesheet" href="style.css?v=1.13.0">
-  <script type="module" src="app.js?v=1.19.1"></script>
+  <link rel="stylesheet" href="style.css?v=1.20.0">
+  <script type="module" src="app.js?v=1.20.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -16,11 +16,28 @@
     <div class="workspace">
       <section class="editor" aria-labelledby="edit-heading">
         <h2 id="edit-heading">編輯標籤</h2>
+        <div class="label-kind" role="group" aria-label="標籤類型">
+          <button type="button" data-kind="player" aria-pressed="true">職棒球員</button>
+          <button type="button" data-kind="cheer" aria-pressed="false">啦啦隊</button>
+        </div>
+        <p id="kind-info" class="hint"></p>
+        <div id="roster-fields" hidden>
         <p class="hint">文字與圖示皆可留白。全部留白時，可列印後手寫。</p>
         <label for="girl-find">選擇女孩</label>
         <input id="girl-find" type="search" placeholder="輸入姓名、背號、隊名或年份">
         <select id="girl-list" aria-label="女孩與年份"><option>載入名單中…</option></select>
-        <label for="portrait">女孩人像（選填）</label>
+        </div>
+        <label for="jersey">背號（留白可隱藏）</label>
+        <input id="jersey" maxlength="8" placeholder="例：10">
+        <label for="name">姓名</label>
+        <input id="name" maxlength="24" placeholder="例：陳傑憲">
+        <label for="team-preset">隊徽圖庫</label>
+        <select id="team-preset"><option value="">不使用預設隊徽</option></select>
+        <input id="team-find" type="search" placeholder="搜尋上傳的圖" aria-label="搜尋選單裡上傳的隊徽圖" hidden>
+        <p id="team-found" class="hint menu-found" role="status"></p>
+        <label for="team">隊伍</label>
+        <input id="team" maxlength="24" placeholder="例：統一獅">
+        <label for="portrait">人像（選填）</label>
         <input id="portrait" type="file" accept="image/png,image/webp,image/jpeg">
         <button type="button" id="drop-photo" hidden>移除人像</button>
         <div id="photo-tools" hidden>
@@ -35,16 +52,7 @@
           <label for="bg-strength">去背強度</label><input type="range" id="bg-strength" min="1" max="100" value="35"></details>
         </div>
         <p class="hint" id="photo-note" role="status">可使用透明背景半身照，或從全中職啦啦隊名單點選照片。</p>
-        <label for="jersey">背號（留白可隱藏）</label>
-        <input id="jersey" maxlength="8" placeholder="例：10">
-        <label for="name">姓名</label>
-        <input id="name" maxlength="24" placeholder="例：陳傑憲">
-        <label for="team-preset">隊徽圖庫</label>
-        <select id="team-preset"><option value="">不使用預設隊徽</option></select>
-        <input id="team-find" type="search" placeholder="搜尋上傳的圖" aria-label="搜尋選單裡上傳的隊徽圖" hidden>
-        <p id="team-found" class="hint menu-found" role="status"></p>
-        <label for="team">隊伍</label>
-        <input id="team" maxlength="24" placeholder="例：統一獅">
+        <div id="squad-fields" hidden>
         <label for="cheer-preset">應援團</label>
         <select id="cheer-preset"><option value="">不使用預設應援團</option></select>
         <div class="cheer-actions">
@@ -73,11 +81,12 @@
         </div>
         <p id="cheer-message" class="hint" role="status"></p>
         <div id="badge-choice" hidden>
-          <label for="badge">標籤中間放哪個隊徽</label>
+          <label for="badge">標籤右側的隊徽</label>
           <select id="badge"><option value="cheer">應援團隊徽</option><option value="team">球隊隊徽</option><option value="both">兩個並排</option></select>
         </div>
         <label for="cheer">應援團名</label>
         <input id="cheer" maxlength="24" placeholder="例：Uni-Girls">
+        </div>
         <label for="brand-preset">商家圖示</label>
         <select id="brand-preset"><option value="">不使用預設商家圖示</option></select>
         <input id="brand-find" type="search" placeholder="搜尋上傳的圖" aria-label="搜尋選單裡上傳的商家圖" hidden>
