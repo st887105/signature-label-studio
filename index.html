@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
   <link rel="stylesheet" href="style.css?v=1.13.0">
-  <script type="module" src="app.js?v=1.15.0"></script>
+  <script type="module" src="app.js?v=1.16.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -26,6 +26,9 @@
         <div id="photo-tools" hidden>
           <button type="button" id="auto-bg">人像去背</button>
           <button type="button" id="undo-bg">還原原圖</button>
+          <button type="button" id="touchup">手動修邊</button>
+          <label for="trim">人像邊緣收縮</label>
+          <input id="trim" type="range" min="0" max="5" value="1" step="1">
           <details><summary>調整純色背景去背</summary>
           <label for="bg-strength">去背強度</label><input type="range" id="bg-strength" min="1" max="100" value="35"></details>
         </div>
@@ -202,6 +205,13 @@
   <footer class="wrap">
     <p class="hint">車城國小資訊老師製作</p>
   </footer>
+<dialog id="retouch" style="max-width:min(94vw,490px);padding:15px;border-radius:16px;border:1px solid #c6ae7c;color:#342811">
+  <strong>手動修邊</strong><p class="hint">用手指或滑鼠塗抹。切換「補回」可還原原照細節。</p>
+  <canvas id="brush" style="display:block;margin:auto;max-width:100%;max-height:49dvh;touch-action:none;cursor:crosshair;background:repeating-conic-gradient(#252321 0 25%,#504c46 0 50%) 0/20px 20px"></canvas>
+  <label for="pen">筆刷大小</label><input id="pen" type="range" min="1" max="24" value="6">
+  <p><button type="button" id="rub">✓ 擦除</button> <button type="button" id="paint">補回</button> <button type="button" id="backstep">上一步</button></p>
+  <button type="button" id="cancel-edit">取消</button> <button type="button" id="save-edit">套用修邊</button>
+</dialog>
 </body>
 </html>
 

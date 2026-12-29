@@ -6,7 +6,7 @@ import { setupHistory } from './history.js?v=1.12.0';
 import { makeLabel } from './label.js?v=1.15.0';
 import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
-import { removeBackground } from './portrait.js?v=1.15.0';
+import { removeBackground } from './portrait.js?v=1.16.0';
 import { teams, brands, cheerTeams } from './catalog.js?v=1.10.0';
 
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
@@ -50,7 +50,7 @@ async function processPhoto(manual=false){
   processing=true;
   note.textContent='正在瀏覽器內去背，首次使用需要下載模型…';
   try{
-    const result=await removeBackground(original,+byId('bg-strength').value,manual);
+    const result=await removeBackground(original,+byId('bg-strength').value,manual,+byId('trim').value);
     if(id!==photoRequest)return;
     portrait=result.url;
     note.textContent=result.ai?'已完成人像去背，可還原原圖。':'已用背景顏色去背，可調整強度或還原原圖。';
@@ -59,6 +59,7 @@ async function processPhoto(manual=false){
     if(id===photoRequest)note.textContent='未能可靠區分背景，保留目前影像。可調整純色去背強度或上傳透明 PNG。';
   }finally{if(id===photoRequest)processing=false}
 }
+byId('trim').onchange=()=>processPhoto();
 byId('auto-bg').onclick=()=>processPhoto();
 byId('bg-strength').onchange=()=>processPhoto(true);
 byId('undo-bg').onclick=()=>{syncPhoto(original);render();note.textContent='已還原原圖。'};
@@ -105,7 +106,7 @@ window.setLabelGirl=async(r,photo)=>{
   if(!photo){
     note.textContent='正在讀取該年度照片…';
     processing=true;
-    try{const raw=(await getData('portraits'+String(r[0]).slice(-2)))[key(r)];
+    try{const raw=(await getData('half'+String(r[0]).slice(-2)+r[1]).catch(()=>getData('portraits'+String(r[0]).slice(-2))))[key(r)];
       if(raw&&/^[A-Za-z0-9+/=]+$/.test(raw))photo='data:image/webp;base64,'+raw;
     }catch{}
   }
@@ -611,3 +612,49 @@ showSize();
 render();
 void loadThemes();
 
+
+// 修邊只修改透明度，補回時使用原照。
+{
+ const dialog=byId('retouch'),c=byId('brush'),ctx=c.getContext('2d',{willReadFrequently:true});
+ const undo=[];let restore=false,prev=null,src,id;
+ function mode(on){
+   restore=on;byId('rub').textContent=on?'擦除':'✓ 擦除';byId('paint').textContent=on?'✓ 補回':'補回';
+ }
+ byId('touchup').onclick=async()=>{
+   if(processing){note.textContent='請等照片處理完再修邊。';return}
+   id=photoRequest;
+   const pic=new Image();src=new Image();src.src=original;pic.src=portrait;
+   await Promise.all([pic.decode(),src.decode()]);
+   if(id!==photoRequest)return;
+   c.width=pic.naturalWidth;c.height=pic.naturalHeight;
+   c.style.width=Math.min(390,innerWidth*.8,innerHeight*.48*c.width/c.height)+'px';
+   ctx.drawImage(pic,0,0);undo.length=0;prev=null;mode(false);dialog.showModal();
+ };
+ function draw(e){
+   const box=c.getBoundingClientRect(),x=(e.clientX-box.left)*c.width/box.width,y=(e.clientY-box.top)*c.height/box.height;
+   const r=Math.max(.7,+byId('pen').value*c.width/200);
+   const steps=prev?Math.ceil(Math.hypot(x-prev.x,y-prev.y)/(r*.5))+1:1;
+   ctx.save();ctx.beginPath();
+   for(let i=1;i<=steps;i++){
+     const a=prev?prev.x+(x-prev.x)*i/steps:x,b=prev?prev.y+(y-prev.y)*i/steps:y;
+     ctx.moveTo(a+r,b);ctx.arc(a,b,r,0,Math.PI*2);
+   }
+   ctx.clip();ctx.clearRect(0,0,c.width,c.height);
+   if(restore)ctx.drawImage(src,0,0);
+   ctx.restore();prev={x,y};
+ }
+ c.onpointerdown=e=>{
+   if(!e.isPrimary)return;
+   c.setPointerCapture(e.pointerId);
+   undo.push(ctx.getImageData(0,0,c.width,c.height));if(undo.length>16)undo.shift();prev=null;draw(e);
+ };
+ c.onpointermove=e=>{if(prev&&c.hasPointerCapture(e.pointerId))draw(e)};
+ c.onlostpointercapture=()=>{prev=null};
+ byId('rub').onclick=()=>mode(false);byId('paint').onclick=()=>mode(true);
+ byId('backstep').onclick=()=>{if(undo.length)ctx.putImageData(undo.pop(),0,0)};
+ byId('cancel-edit').onclick=()=>dialog.close();
+ byId('save-edit').onclick=()=>{
+   if(id===photoRequest){portrait=c.toDataURL('image/png');render();note.textContent='已套用修邊。重新去背將從原圖開始。'}
+   dialog.close();
+ };
+}
