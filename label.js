@@ -252,7 +252,7 @@ function renderSection(section, colors, theme) {
 
 export function makeLabel(data) {
   const colors = themes[data.theme];
-  const layout = sections(data);
+  const layout = sections(data.jersey ? {...data,name:[data.name,'#'+String(data.jersey).replace(/^#/,'')].filter(Boolean).join(' ')} : data);
   // The reference STANCAVE plaques reserve a narrow logo column and
   // nearly half of the 75 mm plate for a bold, consistent name treatment.
   if (data.theme === 'pink' && layout.length === 3 && layout[0].type === 'source' && layout[1].type === 'team' && layout[2].type === 'name') {
@@ -305,3 +305,4 @@ ${photo}
 <g font-family="${font}">${layout.map(section => renderSection(section, colors, data.theme)).join('')}</g>
 </svg>`.replace(localIds, `$1$2-${id}`);
 }
+

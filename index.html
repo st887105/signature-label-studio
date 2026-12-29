@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
   <link rel="stylesheet" href="style.css?v=1.13.0">
-  <script type="module" src="app.js?v=1.14.0"></script>
+  <script type="module" src="app.js?v=1.15.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -17,10 +17,21 @@
       <section class="editor" aria-labelledby="edit-heading">
         <h2 id="edit-heading">編輯標籤</h2>
         <p class="hint">文字與圖示皆可留白。全部留白時，可列印後手寫。</p>
+        <label for="girl-find">選擇女孩</label>
+        <input id="girl-find" type="search" placeholder="輸入姓名、背號、隊名或年份">
+        <select id="girl-list" aria-label="女孩與年份"><option>載入名單中…</option></select>
         <label for="portrait">女孩人像（選填）</label>
         <input id="portrait" type="file" accept="image/png,image/webp,image/jpeg">
         <button type="button" id="drop-photo" hidden>移除人像</button>
+        <div id="photo-tools" hidden>
+          <button type="button" id="auto-bg">人像去背</button>
+          <button type="button" id="undo-bg">還原原圖</button>
+          <details><summary>調整純色背景去背</summary>
+          <label for="bg-strength">去背強度</label><input type="range" id="bg-strength" min="1" max="100" value="35"></details>
+        </div>
         <p class="hint" id="photo-note" role="status">可使用透明背景半身照，或從全中職啦啦隊名單點選照片。</p>
+        <label for="jersey">背號（留白可隱藏）</label>
+        <input id="jersey" maxlength="8" placeholder="例：10">
         <label for="name">姓名</label>
         <input id="name" maxlength="24" placeholder="例：陳傑憲">
         <label for="team-preset">隊徽圖庫</label>
@@ -193,3 +204,4 @@
   </footer>
 </body>
 </html>
+

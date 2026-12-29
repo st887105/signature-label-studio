@@ -1,12 +1,13 @@
-import { setupBatch, toItem } from './batch.js?v=1.14.0';
+import { setupBatch, toItem } from './batch.js?v=1.15.0';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.12.0';
-import { makeLabel } from './label.js?v=1.14.0';
+import { makeLabel } from './label.js?v=1.15.0';
 import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
-import { teams, brands } from './catalog.js?v=1.10.0';
+import { removeBackground } from './portrait.js?v=1.15.0';
+import { teams, brands, cheerTeams } from './catalog.js?v=1.10.0';
 
 const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.getElementById(id));
 const preview = document.getElementById('preview');
@@ -27,21 +28,97 @@ let pendingImages = 0;
 const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, pictures, onChange: render, onLoading: step => { pendingImages += step; } });
 
 // 目前編輯器的完整狀態。紀錄存的就是這份，圖庫圖片只存代號，自訂圖檔存圖片本身。
+const byId=id=>document.getElementById(id);
+const jersey=byId('jersey');
+jersey.oninput=render;
+let original='',selection=0,processing=false;
 let portrait='', photoRequest=0;
 const dropPhoto=document.getElementById('drop-photo');
 const note=document.getElementById('photo-note');
 function syncPhoto(value){
   photoRequest++;
+  processing=false;
+  byId('photo-tools').hidden=!value;
+  original=value||'';
   portrait=value||'';
   dropPhoto.hidden=!portrait;
   note.textContent=portrait?'已加入左側人像，文字可自行填寫。':'可上傳半身照，或從全中職啦啦隊名單點選照片。';
 }
-window.setLabelPhoto=value=>{syncPhoto(value);render()};
+async function processPhoto(manual=false){
+  if(!original)return;
+  const id=++photoRequest;
+  processing=true;
+  note.textContent='正在瀏覽器內去背，首次使用需要下載模型…';
+  try{
+    const result=await removeBackground(original,+byId('bg-strength').value,manual);
+    if(id!==photoRequest)return;
+    portrait=result.url;
+    note.textContent=result.ai?'已完成人像去背，可還原原圖。':'已用背景顏色去背，可調整強度或還原原圖。';
+    render();
+  }catch{
+    if(id===photoRequest)note.textContent='未能可靠區分背景，保留目前影像。可調整純色去背強度或上傳透明 PNG。';
+  }finally{if(id===photoRequest)processing=false}
+}
+byId('auto-bg').onclick=()=>processPhoto();
+byId('bg-strength').onchange=()=>processPhoto(true);
+byId('undo-bg').onclick=()=>{syncPhoto(original);render();note.textContent='已還原原圖。'};
+window.setLabelPhoto=value=>{selection++;syncPhoto(value);render();if(value)void processPhoto()};
+const codes={PS:'passion',UG:'uni',RG:'rakuten',FA:'fubon',DB:'dragon',WS:'wing'};
+const squad=r=>cheerTeams.find(x=>x.id==='cheer-'+codes[r[1]]);
+const picker=byId('girl-list'), search=byId('girl-find');
+let rows=[], active='';
+const key=r=>[r[0],r[1],r[3]].join('|');
+function options(){
+  const query=search.value.trim().toLowerCase();
+  picker.replaceChildren(new Option('選擇女孩與年份',''));
+  for(const r of rows){
+    const group=squad(r);
+    if(!group)continue;
+    const label=r[3]+(String(r[2]??'')?' #'+r[2]:'')+' · '+r[0]+' '+group.label;
+    if(label.toLowerCase().includes(query))picker.add(new Option(label,key(r)));
+  }
+  picker.value=active;
+  if(picker.selectedIndex<0)picker.selectedIndex=0;
+}
+search.oninput=options;
+async function getData(file){
+  const res=await fetch('/cheer-girls/'+file+'.json',{signal:AbortSignal.timeout(12000)});
+  if(!res.ok)throw Error();
+  return res.json();
+}
+getData('data').then(d=>{rows=d.people.flatMap(p=>p.r).sort((a,b)=>b[0]-a[0]||a[3].localeCompare(b[3],'zh-TW'));options()})
+.catch(()=>picker.replaceChildren(new Option('暫時無法讀取名單，可手動編輯','')));
+picker.onchange=()=>{const r=rows.find(r=>key(r)===picker.value);if(r)window.setLabelGirl(r)};
+window.setLabelGirl=async(r,photo)=>{
+  const group=squad(r);
+  if(!group)return;
+  const id=++selection;
+  active=key(r);search.value='';options();
+  syncPhoto('');
+  nameField.value=r[3];jersey.value=r[2]??'';yearField.value=r[0];
+  teamField.value=teams.find(t=>t.id===group.club).text;
+  teamImages.restore(group.club,'');
+  const menu=byId('cheer-preset');
+  menu.value=group.id;menu.dispatchEvent(new Event('change'));
+  cheerField.value=group.name;byId('badge').value='team';
+  render();
+  if(!photo){
+    note.textContent='正在讀取該年度照片…';
+    processing=true;
+    try{const raw=(await getData('portraits'+String(r[0]).slice(-2)))[key(r)];
+      if(raw&&/^[A-Za-z0-9+/=]+$/.test(raw))photo='data:image/webp;base64,'+raw;
+    }catch{}
+  }
+  if(selection!==id)return;
+  window.setLabelPhoto(photo||'');
+  if(!photo)note.textContent='已帶入名單資料，該年度照片未取得，可自行上傳。';
+};
 dropPhoto.onclick=()=>window.setLabelPhoto('');
 document.getElementById('portrait').onchange=async e=>{
   const file=e.target.files[0];
   if(!file)return;
   e.target.value='';
+  selection++; processing=false;
   const id=++photoRequest;
   try{
     const img=await createImageBitmap(file);
@@ -58,7 +135,7 @@ function readState() {
   const team = teamImages.state();
   const brand = brandImages.state();
   return {
-    portrait, name: nameField.value.trim(),
+    original, jersey:jersey.value.trim(), portrait, name: nameField.value.trim(),
     team: teamField.value.trim(),
     source: sourceField.value.trim(),
     cheer: cheerField.value.trim(),
@@ -77,7 +154,7 @@ function labelData(state, teamImage, brandImage) {
   const { name, team, source, cheer, year, theme, badge, cheerLogo } = state;
   return {
     name, team, source, cheer, year, theme,
-    portrait: state.portrait, logo: badge === 'cheer' ? '' : teamImage,
+    original:state.original, jersey:state.jersey, portrait: state.portrait, logo: badge === 'cheer' ? '' : teamImage,
     cheerLogo: badge === 'team' ? '' : cheerLogo,
     brandLogo: brandImage,
     brandId: !state.brandCustom && brandImage ? state.brandPreset : ''
@@ -111,7 +188,7 @@ function contentKey(label, size) {
 // A4 清單存的是成品資料，換回編輯器看得懂的狀態：圖片當成自訂圖，內建商家圖保留選項。
 function listed(item) {
   return {
-    portrait: item.portrait, name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
+    original:item.original, jersey:item.jersey, portrait: item.portrait, name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
     teamPreset: '', teamCustom: item.logo,
     brandPreset: item.brandId, brandCustom: item.brandId ? '' : item.brandLogo,
     cheerId: '', cheerLogo: item.cheerLogo,
@@ -123,7 +200,10 @@ function listed(item) {
 const recordItems = (items, format) => remember.add(items.map(item => ({ plain: true, state: listed(item), format, key: contentKey(item) })));
 
 function restoreState(state) {
+  selection++;active='';picker.selectedIndex=0;
   syncPhoto(state.portrait);
+  original=state.original||portrait;
+  jersey.value=state.jersey||'';
   nameField.value = state.name;
   teamField.value = state.team;
   sourceField.value = state.source;
@@ -488,7 +568,7 @@ async function exportState(state, type, button) {
 async function exportLabel(event) {
   const button = event.currentTarget;
   const type = button.dataset.export;
-  if (pendingImages) {
+  if (pendingImages || processing) {
     status.textContent = '圖片載入中，請稍候再下載。';
     return;
   }
@@ -509,7 +589,7 @@ document.getElementById('clear-images').addEventListener('click', () => {
 document.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', exportLabel));
 const remember = setupHistory({ restore: restoreState, download: exportState });
 const list = setupBatch(currentData, pictures, {
-  isLoading: () => pendingImages > 0,
+  isLoading: () => processing || pendingImages > 0,
   onAdd: item => remember.add([{ state: readState(), format: 'a4', key: contentKey(item) }]),
   onPrint: (items, format) => recordItems(items, `a4-${format}`)
 });
@@ -530,3 +610,4 @@ async function bringOldList() {
 showSize();
 render();
 void loadThemes();
+
