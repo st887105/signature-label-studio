@@ -58,17 +58,12 @@ summary { cursor: pointer; width: fit-content; }
 .batch-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:10px 0 20px; }
 .batch-import-label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 9px; border:1px solid #b6a487; border-radius:7px; font-size:13px; }
 .batch-import-label input { max-width:220px; padding:2px!important; font-size:12px; }
-.batch-layout { display:grid; grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr); align-items:start; gap:24px; }
+.batch-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:24px; }
 .batch-layout h3 { font-size:17px; margin:0 0 13px; }
 .batch-layout h3 small { font-size:12px; font-weight:400; color:#675b4b; }
-.batch-item { margin-bottom:12px; padding:12px; border-radius:9px; background:#fff; border:1px solid #e3d6be; }
-.batch-item-header { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; }
-.batch-item-header strong { font-size:13px; overflow-wrap:anywhere; }
 .batch-actions { display:flex; flex-wrap:wrap; gap:5px; }
 button.batch-small { font-size:12px; padding:4px 7px; }
-.batch-item-preview { padding:8px; border-radius:5px; background:#eee5db; margin-top:10px; }
 .batch-item-preview svg { display:block; width:100%; height:auto; }
-.batch-edit { margin:9px 0 0; }
 .batch-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:10px 0; }
 .batch-edit-grid label { display:block; font-size:12px; }
 .batch-edit-grid input, .batch-edit-grid select { margin-top:4px; font-size:13px; padding:6px; }
@@ -158,10 +153,37 @@ dialog .cheer-actions { margin-top:18px; }
 .list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 14px; padding:8px 2px; border-bottom:1px solid #e3d6be; }
 .list-row strong { font-size:14px; color:#28221c; overflow-wrap:anywhere; }
 .list-row .hint { margin:1px 0 0; overflow-wrap:anywhere; }
-.batch-size { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; font-weight:650; white-space:nowrap; }
-.batch-size select { width:auto; min-width:0; padding:6px 8px; font-size:14px; font-weight:400; }
 .backups { margin:0 0 20px; }
-#batch-message:empty, #backup-message:empty { display:none; }
+#backup-message:empty { display:none; }
 .warning { color:#9b2c17; font-weight:650; }
 @media(max-width:760px){ .workspace.reopened .output { order:-1; } }
 @media(max-width:520px){ .list-row { grid-template-columns:1fr; } }
+
+/* v1.13.0 One line per label in the A4 list, scrolling inside the list */
+.batch-list-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 12px; min-height:30px; margin-bottom:8px; }
+.batch-list-head h3 { margin:0; }
+#batch-message { margin:0; overflow-wrap:anywhere; }
+#batch-message button { margin-left:8px; color:#332719; background:#fffdf8; border-color:#b6a487; }
+#batch-list.filled { position:relative; max-height:clamp(380px,calc(100vh - 76px),1000px); overflow-y:auto; background:#fff; border:1px solid #e3d6be; border-radius:9px; }
+.batch-item + .batch-item { border-top:1px solid #ece2cf; }
+.batch-item:focus-within { background:#fbf5e9; }
+.batch-row { display:grid; grid-template-columns:20px 84px minmax(0,1fr) auto auto; align-items:center; gap:7px; padding:3px 7px; }
+.batch-number { font-size:12px; color:#675b4b; text-align:right; font-variant-numeric:tabular-nums; }
+.batch-text { min-width:0; line-height:1.2; }
+.batch-text strong, .batch-text span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.batch-text strong { font-size:13px; }
+.batch-text span { font-size:12px; color:#675b4b; }
+.batch-size select { width:112px; padding:4px 3px; font-size:13px; }
+.batch-row .batch-actions { flex-wrap:nowrap; gap:3px; }
+.batch-row .batch-small { min-width:25px; padding:4px 5px; color:#332719; background:#fffdf8; border-color:#cfc0a6; white-space:nowrap; }
+.batch-edit { padding:2px 12px 12px; background:#fbf5e9; }
+.batch-edit > .batch-small { color:#332719; background:#fffdf8; border-color:#b6a487; }
+@media(min-width:851px){ .batch-manage { position:sticky; top:12px; } }
+@media(max-width:620px){
+  #batch-list.filled { max-height:72vh; }
+  .batch-row { grid-template-columns:20px 84px minmax(0,1fr) auto; padding:7px; }
+  .batch-text strong { font-size:15px; }
+  .batch-size select { width:122px; padding:7px 4px; font-size:14px; }
+  .batch-row .batch-actions { grid-column:1 / -1; }
+  .batch-row .batch-small { flex:1; min-height:36px; font-size:14px; }
+}

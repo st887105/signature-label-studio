@@ -51,54 +51,118 @@ function summary({pages,misfits}){
   const {cols,rows}=grid(getSize(size),opts());
   return `${total}（${sizeName(size)}）｜每頁 ${cols} 欄 × ${rows} 列（最多 ${cols*rows} 張）｜${end}`;
 }
-function resize(i,size){
-  items[i].size=getSize(size).id;
-  const at=layout().pages.findIndex(part=>part.some(place=>place.index===i));
-  if(at>=0)page=at;
-  redraw();
-  document.querySelectorAll('.batch-size select')[i]?.focus({preventScroll:true});
+// 清單一張一行。改文字、版型或尺寸時只更新那一行，正在輸入的欄位、捲動位置和游標都不會被打斷。
+const opened=new WeakSet(),rows=new Map();
+const THEMES=[['black','黑金'],['pink','粉金'],['white','白金']];
+const FIELDS=[['name','姓名',24],['team','隊伍',24],['cheer','應援團名',24],['source','來源／活動',32],['year','年份',4]];
+function rowButton(label,name,cb){
+  const b=btn(label,cb);b.dataset.act=name;b.title=name;b.setAttribute('aria-label',name);return b;
 }
-function redraw(){
-  const ok=backup(), d=layout(),total=d.pages.length,ready=items.length>0&&!d.misfits.length;
-  page=Math.max(0,Math.min(page,total-1));
-  const list=el('batch-list');list.replaceChildren();
-  if(!items.length){const p=document.createElement('p');p.className='hint';p.textContent='尚未加入標籤。請先設計單張，再按「加入 A4 清單」。';list.append(p);}
-  items.forEach((item,i)=>{
-    const article=document.createElement('article');article.className='batch-item';
-    const header=document.createElement('div');header.className='batch-item-header';
-    const title=document.createElement('strong');title.textContent=`${i+1}. ${item.name||'空白標籤'} · ${item.team||'未填隊伍'}`;
-    const controls=document.createElement('div');controls.className='batch-actions';
-    controls.append(
-      btn('上移',()=>{if(i){[items[i-1],items[i]]=[items[i],items[i-1]];redraw();}}),
-      btn('下移',()=>{if(i<items.length-1){[items[i+1],items[i]]=[items[i],items[i+1]];redraw();}}),
-      btn('複製',()=>{items.splice(i+1,0,{...item});redraw();}),
-      btn('刪除',()=>{items.splice(i,1);redraw();})
-    );header.append(title,controls);article.append(header);
-    const sizeRow=document.createElement('label'),sizeMenu=document.createElement('select');
-    sizeRow.className='batch-size';sizeRow.textContent='尺寸';
-    for(const size of sizes)sizeMenu.add(new Option(sizeName(size.id),size.id));
-    sizeMenu.value=item.size;
-    sizeMenu.addEventListener('change',()=>resize(i,sizeMenu.value));
-    sizeRow.append(sizeMenu);article.append(sizeRow);
-    const visual=document.createElement('div');visual.className='batch-item-preview';visual.innerHTML=makeLabel(item);article.append(visual);
-    const details=document.createElement('details');details.className='batch-edit';
-    const summary=document.createElement('summary');summary.textContent='編輯這張標籤';details.append(summary);
-    const grid=document.createElement('div');grid.className='batch-edit-grid';
-    for(const [key,name,max] of [['name','姓名',24],['team','隊伍',24],['cheer','應援團名',24],['source','來源／活動',32],['year','年份',4]]){
-      const label=document.createElement('label'),input=document.createElement('input');
-      label.textContent=name;input.value=item[key];input.maxLength=max;
-      input.addEventListener('change',()=>{item[key]=input.value.trim();redraw();});
-      label.append(input);grid.append(label);
-    }
-    const label=document.createElement('label'),select=document.createElement('select');
-    label.textContent='版型';
-    for(const [value,name] of [['black','黑金'],['pink','粉金'],['white','白金']])select.add(new Option(name,value));
-    select.value=item.theme;
-    select.addEventListener('change',()=>{item.theme=select.value;redraw();});
-    label.append(select);grid.append(label);details.append(grid);
-    details.append(btn('以目前上方設計取代這張（含圖檔與尺寸）',()=>{if(waiting())return;items[i]=normalize(current());redraw();}));
-    article.append(details);list.append(article);
+function say(text,undo){
+  const message=el('batch-message');message.textContent=text;
+  if(undo)message.append(btn('復原',undo));
+}
+function move(item,step){
+  const from=items.indexOf(item),to=from+step;
+  if(to<0||to>=items.length)return;
+  items.splice(from,1);items.splice(to,0,item);redraw(item);
+}
+function drop(item){
+  const at=items.indexOf(item);
+  void backups.keep(false);
+  items.splice(at,1);redraw();
+  say(`已刪除第 ${at+1} 張（${item.name||'空白標籤'}）。`,()=>{
+    items.splice(Math.min(at,items.length),0,item);redraw();say(`已放回${item.name||'空白標籤'}。`);
   });
+}
+function makeRow(item){
+  const row=document.createElement('article');row.className='batch-item';
+  const line=document.createElement('div');line.className='batch-row';
+  const number=document.createElement('span');number.className='batch-number';
+  const visual=document.createElement('div');visual.className='batch-item-preview';
+  const text=document.createElement('div');text.className='batch-text';
+  const title=document.createElement('strong'),team=document.createElement('span');text.append(title,team);
+  const sizeRow=document.createElement('label'),sizeMenu=document.createElement('select');
+  sizeRow.className='batch-size';sizeMenu.dataset.act='尺寸';
+  for(const size of sizes)sizeMenu.add(new Option(`${size.label} ${size.width} × ${size.height}`,size.id));
+  sizeMenu.addEventListener('change',()=>{item.size=getSize(sizeMenu.value).id;update(true);});
+  sizeRow.append(sizeMenu);
+  const editor=document.createElement('div');editor.className='batch-edit';
+  const edit=rowButton('編輯','編輯這張標籤',()=>{
+    if(opened.has(item))opened.delete(item);else opened.add(item);
+    showEditor();
+  });
+  const showEditor=()=>{
+    const open=opened.has(item);
+    editor.hidden=!open;edit.setAttribute('aria-expanded',String(open));edit.textContent=open?'收合':'編輯';
+  };
+  const controls=document.createElement('div');controls.className='batch-actions';
+  controls.append(
+    rowButton('↑','上移',()=>move(item,-1)),
+    rowButton('↓','下移',()=>move(item,1)),
+    edit,
+    rowButton('複製','複製',()=>{items.splice(items.indexOf(item)+1,0,{...item});redraw();}),
+    rowButton('刪除','刪除',()=>drop(item))
+  );
+  const grid=document.createElement('div');grid.className='batch-edit-grid';
+  for(const [key,name,max] of FIELDS){
+    const label=document.createElement('label'),input=document.createElement('input');
+    label.textContent=name;input.value=item[key];input.maxLength=max;
+    input.addEventListener('change',()=>{item[key]=input.value.trim();update();});
+    label.append(input);grid.append(label);
+  }
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent='版型';
+  for(const [value,name] of THEMES)select.add(new Option(name,value));
+  select.value=item.theme;
+  select.addEventListener('change',()=>{item.theme=select.value;update();});
+  label.append(select);grid.append(label);
+  editor.append(grid,btn('以目前上方設計取代這張（含圖檔與尺寸）',()=>{
+    if(waiting())return;
+    const next=normalize(current());items[items.indexOf(item)]=next;opened.add(next);redraw();
+  }));
+  // sized：尺寸改了，A4 預覽跟著翻到這張所在的頁。
+  function update(sized){
+    show();
+    if(sized)showPageOf(item);
+    drawSheet();
+  }
+  function show(){
+    const i=items.indexOf(item)+1;
+    number.textContent=i;
+    title.textContent=item.name||'空白標籤';team.textContent=item.team||'未填隊伍';
+    text.title=[item.name,item.team,item.cheer].filter(Boolean).join(' · ');
+    visual.innerHTML=makeLabel(item);
+    sizeMenu.value=item.size;sizeMenu.setAttribute('aria-label',`第 ${i} 張的尺寸（mm）`);
+  }
+  line.append(number,visual,text,sizeRow,controls);row.append(line,editor);
+  show();showEditor();
+  return row;
+}
+function showPageOf(item){
+  const i=items.indexOf(item),at=layout().pages.findIndex(part=>part.some(place=>place.index===i));
+  if(at>=0)page=at;
+}
+// 重畫清單後停在原本的捲動位置。moved：排序中的那張留在畫面上同一個高度，可以連續按上移或下移。
+function redraw(moved){
+  const list=el('batch-list'),top=list.scrollTop,focus=document.activeElement?.dataset?.act;
+  const [focused]=[...rows].find(([,row])=>row.contains(document.activeElement))||[];
+  const height=()=>rows.get(moved)?.offsetTop||0;
+  const before=height();
+  rows.clear();
+  if(!items.length){const p=document.createElement('p');p.className='hint';p.textContent='尚未加入標籤。請先設計單張，再按「加入 A4 清單」。';list.replaceChildren(p);}
+  else{
+    items.forEach(item=>rows.set(item,makeRow(item)));
+    list.replaceChildren(...rows.values());
+  }
+  list.classList.toggle('filled',items.length>0);
+  list.scrollTop=top+(moved?height()-before:0);
+  if(focus)rows.get(focused)?.querySelector(`[data-act="${focus}"]`)?.focus({preventScroll:true});
+  drawSheet();
+}
+function drawSheet(){
+  const ok=backup(),d=layout(),total=d.pages.length,ready=items.length>0&&!d.misfits.length;
+  page=Math.max(0,Math.min(page,total-1));
   const sheet=el('a4-paper');sheet.replaceChildren();
   for(const {index,x,y,width,height} of d.pages[page]){
     const span=document.createElement('div');span.className='a4-placed-label';
@@ -140,7 +204,7 @@ async function paintSvg(ctx,svg,x,y,w,h){
 }
 async function makePrint(format='pdf'){
   const {pages,misfits}=layout();if(misfits.length||!items.length||busy)return;
-  busy=true;redraw();
+  busy=true;drawSheet();
   try{
     const jpgs=[],copies=items.map(o=>({...o}));
     for(let p=0;p<pages.length;p++){
@@ -186,20 +250,21 @@ function setupBatch(getData,pictures,{isLoading,onAdd,onPrint}){
       if(items.length&&!confirm(`還原會用這份備份（${record.items.length} 張）取代現在的 ${items.length} 張標籤。${kept}確定還原嗎？`))return;
       void backups.keep();
       items=record.items.map(normalize);setMargins(record.margins);page=0;redraw();
-      el('batch-message').textContent=`已還原 ${items.length} 張標籤。`;
+      say(`已還原 ${items.length} 張標籤。`);
     }
   });
   el('batch-add').addEventListener('click',()=>{
     if(waiting())return;
     const item=normalize(current());items.push(item);void added(item);
     page=layout().pages.length-1;redraw();
-    el('batch-message').textContent=`已加入第 ${items.length} 張：${sizeName(item.size)}。`;
+    el('batch-list').scrollTop=el('batch-list').scrollHeight;
+    say(`已加入第 ${items.length} 張：${sizeName(item.size)}。`);
   });
   el('batch-clear').addEventListener('click',()=>{
     const kept=backups.works()?'清空前的內容會留在自動備份。':'自動備份沒有成功，建議先下載 JSON 備份。';
     if(!items.length||!confirm(`確定清空 A4 標籤清單嗎？${kept}`))return;
     void backups.keep();
-    items=[];page=0;redraw();el('batch-message').textContent='清單已清空。';
+    items=[];page=0;redraw();say('清單已清空。');
   });
   el('batch-save').addEventListener('click',()=>{
     const saved=pictures.backup();
@@ -216,7 +281,7 @@ function setupBatch(getData,pictures,{isLoading,onAdd,onPrint}){
       if(data.items.length||!incoming.length){
         if(items.length&&!confirm('匯入會取代現有標籤清單，確定繼續嗎？'))return;
         void backups.keep();
-        items=data.items.map(normalize);page=0;setMargins(data.margins);redraw();
+        items=data.items.map(normalize);page=0;setMargins(data.margins);redraw();say(`已匯入 ${items.length} 張標籤。`);
       }
       if(incoming.length){
         const added=await pictures.merge(incoming);
@@ -225,9 +290,9 @@ function setupBatch(getData,pictures,{isLoading,onAdd,onPrint}){
     }catch(e){el('a4-message').textContent='匯入失敗：'+e.message;}
     finally{event.target.value='';}
   });
-  keys.forEach(k=>el('a4-'+k).addEventListener('input',()=>{page=0;redraw();}));
-  el('a4-prev').addEventListener('click',()=>{page--;redraw();});
-  el('a4-next').addEventListener('click',()=>{page++;redraw();});
+  keys.forEach(k=>el('a4-'+k).addEventListener('input',()=>{page=0;drawSheet();}));
+  el('a4-prev').addEventListener('click',()=>{page--;drawSheet();});
+  el('a4-next').addEventListener('click',()=>{page++;drawSheet();});
   el('a4-download').addEventListener('click',()=>makePrint('pdf'));
   el('a4-download-word').addEventListener('click',()=>makePrint('docx'));
   redraw();

@@ -1,4 +1,4 @@
-import { setupBatch, toItem } from './batch.js?v=1.12.0';
+import { setupBatch, toItem } from './batch.js?v=1.13.0';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';

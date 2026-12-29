@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
-  <link rel="stylesheet" href="style.css?v=1.12.0">
-  <script type="module" src="app.js?v=1.12.0"></script>
+  <link rel="stylesheet" href="style.css?v=1.13.0">
+  <script type="module" src="app.js?v=1.13.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -127,7 +127,6 @@
         <label class="batch-import-label">匯入清單 JSON <input id="batch-import" type="file" accept=".json,application/json"></label>
         <button id="batch-clear" type="button">清空清單</button>
       </div>
-      <p id="batch-message" class="hint" role="status"></p>
       <details class="backups">
         <summary id="backup-title">自動備份</summary>
         <p class="hint">清單每次變動都會自動備份成 JSON，存在這個瀏覽器，保留最近 20 份。</p>
@@ -136,7 +135,7 @@
       </details>
       <div class="batch-layout">
         <div class="batch-manage">
-          <h3>標籤清單</h3>
+          <div class="batch-list-head"><h3>標籤清單 <small>尺寸單位：mm</small></h3><p id="batch-message" class="hint" role="status"></p></div>
           <div id="batch-list"></div>
         </div>
         <div class="batch-print">
