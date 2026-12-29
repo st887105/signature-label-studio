@@ -1,5 +1,5 @@
 import { makeWord } from './word.js?v=1.7.0';
-import { makeLabel } from './label.js?v=1.17.0';
+import { makeLabel } from './label.js?v=1.18.0';
 import { setupBackups } from './backups.js?v=1.12.0';
 import { arrange, countSizes, grid, PAPER, sizeName } from './layout.js?v=1.12.0';
 import { getSize, sizes } from './sizes.js?v=1.7.0';
@@ -14,6 +14,7 @@ const opts=()=>Object.fromEntries(keys.map(k=>[k,limits(el('a4-'+k).value)]));
 const layout=()=>arrange(items,opts());
 const mm=id=>{const {width,height}=getSize(id);return `${width}x${height}mm`;};
 const normalize=o=>({
+ frame:o.frame==="head"?"head":"half", crop:Array.isArray(o.crop)?o.crop.slice(0,2):[0,0],
  original:typeof o.original==='string'?o.original:'',jersey:String(o.jersey??'').slice(0,8),
  portrait:typeof o.portrait==="string"?o.portrait:"",
  name:String(o.name||'').slice(0,24),team:String(o.team||'').slice(0,24),

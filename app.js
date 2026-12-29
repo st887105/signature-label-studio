@@ -1,9 +1,10 @@
-import { setupBatch, toItem } from './batch.js?v=1.17.0';
+import { profile,framed } from './framing.js?v=1.18.0';
+import { setupBatch, toItem } from './batch.js?v=1.18.0';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.12.0';
-import { makeLabel } from './label.js?v=1.17.0';
+import { makeLabel } from './label.js?v=1.18.0';
 import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { removeBackground } from './portrait.js?v=1.17.0';
@@ -35,7 +36,22 @@ let original='',selection=0,processing=false;
 let portrait='', photoRequest=0;
 const dropPhoto=document.getElementById('drop-photo');
 const note=document.getElementById('photo-note');
+const framing=byId('framing');
+let crop=[0,0];
+function frameControls(value,mode='head'){
+  byId('frame-wrap').hidden=!profile(value);
+  framing.value=profile(value)?mode:'half';
+}
+function cachePath(){
+  const match=profile(original);
+  return match && new URL('./local-cuts/1.18.0-'+match[0]+'-'+framing.value+'-'+byId('trim').value,location.href).href;
+}
+async function storeCut(path,url,crop){
+  if(!path)return;
+  try{const cache=await caches.open('label-cutouts');await cache.put(path,new Response(JSON.stringify({url,crop,ai:true})))}catch{}
+}
 function syncPhoto(value){
+  frameControls(value);crop=[0,0];
   photoRequest++;
   processing=false;
   byId('photo-tools').hidden=!value;
@@ -44,26 +60,33 @@ function syncPhoto(value){
   dropPhoto.hidden=!portrait;
   note.textContent=portrait?'已加入人像，文字可自行填寫。':'可上傳半身照，或從全中職啦啦隊名單點選照片。';
 }
-async function processPhoto(manual=false){
+async function processPhoto(manual=false,reuse=false){
   if(!original)return;
   const id=++photoRequest;
   processing=true;
   note.textContent='正在瀏覽器內去背，首次使用需要下載模型…';
   try{
-    const result=await removeBackground(original,+byId('bg-strength').value,manual,+byId('trim').value);
+    const path=!manual && cachePath(), source=original, head=framing.value==='head', trim=+byId('trim').value;
+    let result;
+    if(path && reuse)try{result=await (await (await caches.open('label-cutouts')).match(path))?.json()}catch{}
+    if(!result){
+      result=path?await framed(source,head,trim):await removeBackground(source,+byId('bg-strength').value,manual,trim);
+      if(path)void storeCut(path,result.url,result.crop);
+    }
     if(id!==photoRequest)return;
-    portrait=result.url;
-    note.textContent=result.ai?'已完成人像去背，可還原原圖。':'已用背景顏色去背，可調整強度或還原原圖。';
+    portrait=result.url;crop=result.crop||[0,0];
+    note.textContent=path&&head?'已裁至頸部，可切換半身或手動修邊。':result.ai?'已完成人像去背，可還原原圖。':'已用背景顏色去背，可調整強度或還原原圖。';
     render();
   }catch{
     if(id===photoRequest)note.textContent='未能可靠區分背景，保留目前影像。可調整純色去背強度或上傳透明 PNG。';
   }finally{if(id===photoRequest)processing=false}
 }
+framing.onchange=()=>processPhoto(false,true);
 byId('trim').onchange=()=>processPhoto();
 byId('auto-bg').onclick=()=>processPhoto();
 byId('bg-strength').onchange=()=>processPhoto(true);
 byId('undo-bg').onclick=()=>{syncPhoto(original);render();note.textContent='已還原原圖。'};
-window.setLabelPhoto=value=>{selection++;syncPhoto(value);render();if(value)void processPhoto()};
+window.setLabelPhoto=value=>{selection++;syncPhoto(value);render();if(value)void processPhoto(false,true)};
 const codes={PS:'passion',UG:'uni',RG:'rakuten',FA:'fubon',DB:'dragon',WS:'wing'};
 const squad=r=>cheerTeams.find(x=>x.id==='cheer-'+codes[r[1]]);
 const picker=byId('girl-list'), search=byId('girl-find');
@@ -136,7 +159,7 @@ function readState() {
   const team = teamImages.state();
   const brand = brandImages.state();
   return {
-    original, jersey:jersey.value.trim(), portrait, name: nameField.value.trim(),
+    frame:framing.value,crop,original, jersey:jersey.value.trim(), portrait, name: nameField.value.trim(),
     team: teamField.value.trim(),
     source: sourceField.value.trim(),
     cheer: cheerField.value.trim(),
@@ -155,7 +178,7 @@ function labelData(state, teamImage, brandImage) {
   const { name, team, source, cheer, year, theme, badge, cheerLogo } = state;
   return {
     name, team, source, cheer, year, theme,
-    original:state.original, jersey:state.jersey, portrait: state.portrait, logo: badge === 'cheer' ? '' : teamImage,
+    crop:state.crop, frame:state.frame, original:state.original, jersey:state.jersey, portrait: state.portrait, logo: badge === 'cheer' ? '' : teamImage,
     cheerLogo: badge === 'team' ? '' : cheerLogo,
     brandLogo: brandImage,
     brandId: !state.brandCustom && brandImage ? state.brandPreset : ''
@@ -189,7 +212,7 @@ function contentKey(label, size) {
 // A4 清單存的是成品資料，換回編輯器看得懂的狀態：圖片當成自訂圖，內建商家圖保留選項。
 function listed(item) {
   return {
-    original:item.original, jersey:item.jersey, portrait: item.portrait, name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
+    crop:item.crop, frame:item.frame, original:item.original, jersey:item.jersey, portrait: item.portrait, name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
     teamPreset: '', teamCustom: item.logo,
     brandPreset: item.brandId, brandCustom: item.brandId ? '' : item.brandLogo,
     cheerId: '', cheerLogo: item.cheerLogo,
@@ -203,7 +226,7 @@ const recordItems = (items, format) => remember.add(items.map(item => ({ plain: 
 function restoreState(state) {
   selection++;active='';picker.selectedIndex=0;
   syncPhoto(state.portrait);
-  original=state.original||portrait;
+  original=state.original||portrait;crop=state.crop||[0,0];frameControls(original,state.frame||'half');
   jersey.value=state.jersey??'';
   nameField.value = state.name;
   teamField.value = state.team;
@@ -640,7 +663,7 @@ void loadThemes();
      ctx.moveTo(a+r,b);ctx.arc(a,b,r,0,Math.PI*2);
    }
    ctx.clip();ctx.clearRect(0,0,c.width,c.height);
-   if(restore)ctx.drawImage(src,0,0);
+   if(restore)ctx.drawImage(src,-crop[0],-crop[1]);
    ctx.restore();prev={x,y};
  }
  c.onpointerdown=e=>{
@@ -654,7 +677,19 @@ void loadThemes();
  byId('backstep').onclick=()=>{if(undo.length)ctx.putImageData(undo.pop(),0,0)};
  byId('cancel-edit').onclick=()=>dialog.close();
  byId('save-edit').onclick=()=>{
-   if(id===photoRequest){portrait=c.toDataURL('image/png');render();note.textContent='已套用修邊。重新去背將從原圖開始。'}
+   if(id===photoRequest){portrait=c.toDataURL('image/png');void storeCut(cachePath(),portrait,crop);render();note.textContent='已套用修邊。重新去背將從原圖開始。'}
    dialog.close();
  };
 }
+
+byId('save-portrait').onclick=()=>{
+  if(processing){note.textContent='請等人像處理完成。';return}
+  if(!portrait.startsWith('data:image/png;base64,')){
+    note.textContent='請先完成人像去背，再下載透明 PNG。';return;
+  }
+  const link=document.createElement('a');
+  link.href=portrait;
+  link.download=[yearField.value,nameField.value,framing.value==='head'?'頭像':'人像']
+    .filter(Boolean).join('_').replace(/[^\p{L}\p{N}_-]/gu,'_')+'.png';
+  link.click();
+};

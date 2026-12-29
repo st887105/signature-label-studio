@@ -218,7 +218,7 @@ function renderSection(section, colors, theme) {
   const { type, value, start, width } = section;
   if (type === 'source') return renderSource(section, colors, theme);
   if (type === 'team') return renderTeam(section, colors, theme);
-  if (type === 'photo') return `<image class="portrait" href="${value}" x="${start+.35}" y="1.55" width="${width-.7}" height="14.9" preserveAspectRatio="xMidYMax meet"/>`;
+  if (type === 'photo') return `<image class="portrait" href="${value}" x="${start+.35}" y="1.55" width="${width-.7}" height="14.9" preserveAspectRatio="${section.head ? "xMidYMid" : "xMidYMax"} meet"/>`;
   const latin = isLatin(value);
   const available = width - (theme === 'pink' ? 3.15 : 3.9);
   measure.font = `900 100px ${latin ? latinNameFont : font}`;
@@ -242,7 +242,7 @@ export function makeLabel(data) {
   const number = String(data.jersey ?? '').trim().replace(/^#+/,'');
   const name = parts.find(s=>s.type==='name') || (number ? {type:'name',value:''} : null);
   const photo = /^data:image[/](webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(data.portrait||'')
-    ? {type:'photo',value:data.portrait} : null;
+    ? {type:'photo',value:data.portrait,head:data.frame==="head"} : null;
   const layout = [source,name,photo,team].filter(Boolean);
   if (name) {
     // Equal margins keep the name centred even when one side is empty.

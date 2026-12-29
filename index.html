@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
   <link rel="stylesheet" href="style.css?v=1.13.0">
-  <script type="module" src="app.js?v=1.17.0"></script>
+  <script type="module" src="app.js?v=1.18.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -24,9 +24,11 @@
         <input id="portrait" type="file" accept="image/png,image/webp,image/jpeg">
         <button type="button" id="drop-photo" hidden>移除人像</button>
         <div id="photo-tools" hidden>
+          <div id="frame-wrap" hidden><label for="framing">人像範圍</label><select id="framing"><option value="head">頭像到頸部（保留臉旁手勢）</option><option value="half">半身（依原照範圍）</option></select></div>
           <button type="button" id="auto-bg">人像去背</button>
           <button type="button" id="undo-bg">還原原圖</button>
           <button type="button" id="touchup">手動修邊</button>
+          <button type="button" id="save-portrait">下載去背人像 PNG</button>
           <label for="trim">人像邊緣收縮</label>
           <input id="trim" type="range" min="0" max="5" value="1" step="1">
           <details><summary>調整純色背景去背</summary>
