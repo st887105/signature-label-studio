@@ -261,6 +261,12 @@ export function makeLabel(data) {
     layout.forEach((part, index) => { part.start = left; part.width = widths[index]; left += widths[index]; });
   }
   shareWidth(layout, data.theme === 'pink');
+  const photo=/^data:image[/](webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(data.portrait||'')
+    ? `<image class="portrait" href="${data.portrait}" x="3.6" y="1.5" width="14" height="15" preserveAspectRatio="xMidYMax meet"/>` : '';
+  if(photo)for(const part of layout){
+    part.start=18.4+(part.start-3.7)*52.9/67.6;
+    part.width*=52.9/67.6;
+  }
   const rules = layout.slice(1).map(({ start }) =>
     `<path d="M${start + .75} 2.95l-1.3 12.1" fill="none" stroke="${colors.divider}" stroke-width=".23"/>`).join('');
   const name = layout.find(section => section.type === 'name');
@@ -295,6 +301,7 @@ ${pinkDecor}
 ${ribbon}
 ${heart}
 ${rules}
+${photo}
 <g font-family="${font}">${layout.map(section => renderSection(section, colors, data.theme)).join('')}</g>
 </svg>`.replace(localIds, `$1$2-${id}`);
 }

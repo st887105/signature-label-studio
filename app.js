@@ -1,9 +1,9 @@
-import { setupBatch, toItem } from './batch.js?v=1.13.1';
+import { setupBatch, toItem } from './batch.js?v=1.14.0';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.12.0';
-import { makeLabel } from './label.js?v=1.11.0';
+import { makeLabel } from './label.js?v=1.14.0';
 import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { teams, brands } from './catalog.js?v=1.10.0';
@@ -27,11 +27,38 @@ let pendingImages = 0;
 const cheerChoice = setupCheer({ field: cheerField, teamChoice: teamImages, pictures, onChange: render, onLoading: step => { pendingImages += step; } });
 
 // 目前編輯器的完整狀態。紀錄存的就是這份，圖庫圖片只存代號，自訂圖檔存圖片本身。
+let portrait='', photoRequest=0;
+const dropPhoto=document.getElementById('drop-photo');
+const note=document.getElementById('photo-note');
+function syncPhoto(value){
+  photoRequest++;
+  portrait=value||'';
+  dropPhoto.hidden=!portrait;
+  note.textContent=portrait?'已加入左側人像，文字可自行填寫。':'可上傳半身照，或從全中職啦啦隊名單點選照片。';
+}
+window.setLabelPhoto=value=>{syncPhoto(value);render()};
+dropPhoto.onclick=()=>window.setLabelPhoto('');
+document.getElementById('portrait').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  e.target.value='';
+  const id=++photoRequest;
+  try{
+    const img=await createImageBitmap(file);
+    const c=document.createElement('canvas');
+    const scale=Math.min(1,480/Math.max(img.width,img.height));
+    c.width=Math.max(1,Math.round(img.width*scale));
+    c.height=Math.max(1,Math.round(img.height*scale));
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    img.close();
+    if(id===photoRequest)window.setLabelPhoto(c.toDataURL('image/webp',.94));
+  }catch{if(id===photoRequest)note.textContent='無法讀取，請改選 PNG、JPEG 或 WebP。'}
+};
 function readState() {
   const team = teamImages.state();
   const brand = brandImages.state();
   return {
-    name: nameField.value.trim(),
+    portrait, name: nameField.value.trim(),
     team: teamField.value.trim(),
     source: sourceField.value.trim(),
     cheer: cheerField.value.trim(),
@@ -50,7 +77,7 @@ function labelData(state, teamImage, brandImage) {
   const { name, team, source, cheer, year, theme, badge, cheerLogo } = state;
   return {
     name, team, source, cheer, year, theme,
-    logo: badge === 'cheer' ? '' : teamImage,
+    portrait: state.portrait, logo: badge === 'cheer' ? '' : teamImage,
     cheerLogo: badge === 'team' ? '' : cheerLogo,
     brandLogo: brandImage,
     brandId: !state.brandCustom && brandImage ? state.brandPreset : ''
@@ -84,7 +111,7 @@ function contentKey(label, size) {
 // A4 清單存的是成品資料，換回編輯器看得懂的狀態：圖片當成自訂圖，內建商家圖保留選項。
 function listed(item) {
   return {
-    name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
+    portrait: item.portrait, name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
     teamPreset: '', teamCustom: item.logo,
     brandPreset: item.brandId, brandCustom: item.brandId ? '' : item.brandLogo,
     cheerId: '', cheerLogo: item.cheerLogo,
@@ -96,6 +123,7 @@ function listed(item) {
 const recordItems = (items, format) => remember.add(items.map(item => ({ plain: true, state: listed(item), format, key: contentKey(item) })));
 
 function restoreState(state) {
+  syncPhoto(state.portrait);
   nameField.value = state.name;
   teamField.value = state.team;
   sourceField.value = state.source;
