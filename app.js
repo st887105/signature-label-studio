@@ -1,10 +1,10 @@
 import { profile,framed } from './framing.js?v=1.18.0';
-import { setupBatch, toItem } from './batch.js?v=1.19.0';
+import { setupBatch, toItem } from './batch.js?v=1.19.1';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.12.0';
-import { makeLabel } from './label.js?v=1.19.0';
+import { makeLabel } from './label.js?v=1.19.1';
 import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { removeBackground } from './portrait.js?v=1.17.0';

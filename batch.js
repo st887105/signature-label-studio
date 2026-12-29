@@ -1,5 +1,5 @@
 import { makeWord } from './word.js?v=1.7.0';
-import { makeLabel } from './label.js?v=1.19.0';
+import { makeLabel } from './label.js?v=1.19.1';
 import { setupBackups } from './backups.js?v=1.12.0';
 import { arrange, countSizes, grid, PAPER, sizeName } from './layout.js?v=1.12.0';
 import { getSize, sizes } from './sizes.js?v=1.7.0';

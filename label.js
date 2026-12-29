@@ -13,12 +13,31 @@ const themes = {
   }
 };
 const font = 'Noto Sans CJK TC, PingFang TC, Microsoft JhengHei, sans-serif';
-const latinNameFont = 'Arial Rounded MT Bold, Arial Black, Arial, sans-serif';
+const nameFont = 'Microsoft JhengHei, PingFang TC, Noto Sans TC, Noto Sans CJK TC, sans-serif';
+const latinNameFont = 'Segoe UI, Helvetica Neue, Arial, sans-serif';
+function nameMetrics(value){
+  const latin=isLatin(value);
+  const family=latin?latinNameFont:nameFont;
+  measure.font='700 100px '+family;
+  const metrics=measure.measureText(value);
+  const gap=latin ? .035 : .085;
+  const extra=Math.max(0,Array.from(value).length-1)*gap;
+  const ink=Math.max(metrics.width,2*((metrics.actualBoundingBoxRight||0)-metrics.width/2),
+    metrics.width+2*(metrics.actualBoundingBoxLeft||0))/100;
+  return {family,gap,width:Math.max(.1,ink+extra)};
+}
+function renderName(value,y,available,cap,theme){
+  const {family,gap,width}=nameMetrics(value);
+  const size=Math.min(cap,available/width);
+  const spacing=Array.from(value).length>1?gap*size:0;
+  const fill=theme==='pink'?'#5c0828':theme==='white'?'#201a15':'#fff9e7';
+  return `<text class="name-glyph" x="37.5" dx="${spacing/2}" y="${y}" dominant-baseline="central" text-anchor="middle" font-size="${size}" font-weight="700" font-family="${family}" letter-spacing="${spacing}" fill="${fill}">${escapeXml(value)}</text>`;
+}
 const measure = document.createElement('canvas').getContext('2d');
 const frame = 'M5.1.48h64.8c1.35 0 1.45 1.6 2.65 2.12l1.16.51c.62.28.81.65.81 1.32v9.14c0 .67-.19 1.04-.81 1.32l-1.16.51c-1.2.52-1.3 2.12-2.65 2.12H5.1c-1.35 0-1.45-1.6-2.65-2.12l-1.16-.51c-.62-.28-.81-.65-.81-1.32V4.43c0-.67.19-1.04.81-1.32l1.16-.51C3.65 2.08 3.75.48 5.1.48Z';
 
 // 同一頁會同時放多張標籤，id 必須各自獨立，否則清單會畫出第一張的姓名與配色。
-const localIds = /(id="|href="#|url\(#)(reverse-wordmark|plaque-clip|pink-checks|label-face|label-frame|label-highlight|name-glyph|year-laurel)(?=[")])/g;
+const localIds = /(id="|href="#|url\(#)(reverse-wordmark|plaque-clip|pink-checks|label-face|label-frame|label-highlight|year-laurel)(?=[")])/g;
 let serial = 0;
 
 function escapeXml(value) {
@@ -27,16 +46,12 @@ function escapeXml(value) {
     .replace(/[\u0000-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"']/g, char => entities[char]);
 }
 
-function textLine(value, x, y, available, size, fill, { outline = 'none', stroke = .6, italic = false, family = font, name = false } = {}) {
+function textLine(value, x, y, available, size, fill, { outline = 'none', stroke = .6, italic = false, family = font } = {}) {
   const slant = italic ? 'italic' : 'normal';
   measure.font = `${slant} 900 ${size * 10}px ${family}`;
   const width = measure.measureText(value).width / 10;
   const fitted = (size * Math.min(1, available / Math.max(width, 1))).toFixed(2);
   const glyph = `x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle" font-size="${fitted}" font-style="${slant}" font-weight="900" font-family="${family}"`;
-  if (name) {
-    const outer = outline === '#ffffff' ? '' : `<use href="#name-glyph" fill="${fill}" stroke="#fff9ef" stroke-width="2.35"/><use href="#name-glyph" fill="${fill}" stroke="${outline}" stroke-width="1.73"/>`;
-    return `<defs><text id="name-glyph" class="name-glyph" ${glyph}>${escapeXml(value)}</text></defs><g stroke-linejoin="round">${outer}<use href="#name-glyph" fill="${fill}" stroke="${fill}" stroke-width="${stroke}"/></g>`;
-  }
   return `<text ${glyph} fill="${fill}" stroke="${outline}" stroke-width="${stroke}" stroke-linejoin="round" paint-order="stroke">${escapeXml(value)}</text>`;
 }
 
@@ -213,15 +228,12 @@ function renderTeam(section, colors, theme) {
 const isLatin = value => /^[\x20-\x7e]+$/u.test(value);
 const nameSize = (value, pink) => isLatin(value) ? (pink ? 12 : 10.65) : (pink ? 12.6 : 10.3);
 
-// Reserve space for the actual name, including the outer stroke and italics.
+// Reserve space for the actual name, including letter spacing and side bearings.
 // The SVG viewport fits each portrait uniformly, including wide hand gestures.
 function fitPortrait(name,photo,team,theme){
   const latin=isLatin(name.value);
   const cap=name.number?7.65:nameSize(name.value,theme==='pink');
-  measure.font=`${latin?'italic':'normal'} 900 100px ${latin?latinNameFont:font}`;
-  const metrics=measure.measureText(name.value);
-  const ink=Math.max(metrics.width,2*(metrics.actualBoundingBoxRight-metrics.width/2),
-    2*(metrics.actualBoundingBoxLeft+metrics.width/2))*cap/100;
+  const ink=nameMetrics(name.value).width*cap;
   const limit=team?.secondLogo?13.7:16.6;
   const reserved=Math.min(limit,Math.max(11.5,ink));
   name.available=reserved;
@@ -237,19 +249,11 @@ function renderSection(section, colors, theme) {
   if (type === 'source') return renderSource(section, colors, theme);
   if (type === 'team') return renderTeam(section, colors, theme);
   if (type === 'photo') return `<image class="portrait" href="${value}" x="${start}" y="1.5" width="${width}" height="15" preserveAspectRatio="${section.head ? "xMidYMid" : "xMidYMax"} meet"/>`;
-  const latin = isLatin(value);
   const available = section.available ?? (width - (theme === 'pink' ? 3.15 : 3.9));
-  measure.font = `900 100px ${latin ? latinNameFont : font}`;
-  const numberSize = Math.min(2.65, available * 62 / Math.max(1,measure.measureText(value).width));
+  const numberSize = Math.min(2.65, available * .62 / nameMetrics(value).width);
   const caption = section.number ? textLine(section.number,37.5,13.55,available,numberSize,colors.ink,{family:latinNameFont,italic:true}) : '';
   if (!value) return textLine(section.number,37.5,9,available,3,colors.ink);
-  return caption + textLine(value, 37.5, section.number ? 6.85 : 8.95, available, section.number ? 7.65 : nameSize(value, theme === 'pink'), colors.name, {
-    outline: theme === 'pink' ? '#d50651' : colors.outline,
-    italic: latin,
-    stroke: latin ? .72 : .24,
-    family: latin ? latinNameFont : font,
-    name: true
-  });
+  return caption + renderName(value,section.number ? 6.85 : 8.95,available,section.number ? 7.65 : nameSize(value,theme==='pink'),theme);
 }
 
 export function makeLabel(data) {
