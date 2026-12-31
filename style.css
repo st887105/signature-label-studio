@@ -193,3 +193,12 @@ dialog .cheer-actions { margin-top:18px; }
 .label-kind button[aria-pressed="true"] {background:#35281d;color:#fff2d0;box-shadow:0 2px 5px #39231326}
 #roster-fields>label,#squad-fields>label {display:block;margin:15px 0 6px;font-size:14px;font-weight:650}
 #girl-list{margin-top:7px}
+
+.label-themes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.label-themes span { width:100%; min-height:42px; justify-content:center; padding:6px 2px; }
+.auto-theme { grid-column:1 / -1; }
+.auto-theme span { padding-inline:11px; justify-content:flex-start; gap:8px; }
+.auto-theme small { margin-left:auto; color:#534838; font-size:13px; }
+#club-swatch { background:var(--club-accent); border:1px solid #0002; }
+.auto-theme input:checked + span { background:var(--club-face); color:var(--club-ink); border-color:var(--club-ink); }
+.auto-theme input:checked + span small { color:inherit; }

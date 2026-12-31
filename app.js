@@ -1,10 +1,11 @@
+import { clubHint, teamColors } from './team-colors.js?v=1.21.0';
 import { profile,framed } from './framing.js?v=1.18.0';
-import { setupBatch, toItem } from './batch.js?v=1.20.0';
+import { setupBatch, toItem } from './batch.js?v=1.21.0';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.12.0';
-import { makeLabel } from './label.js?v=1.19.1';
+import { makeLabel } from './label.js?v=1.21.0';
 import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { removeBackground } from './portrait.js?v=1.17.0';
@@ -47,7 +48,7 @@ function switchKind(next){
   if(next===kind)return;
   drafts.set(kind,readState());
   const draft=drafts.get(next);
-  restoreState(draft||{kind:next,name:'',team:'',cheer:'',source:'',year:'',jersey:'',portrait:'',original:'',teamPreset:'',brandPreset:'',teamCustom:'',brandCustom:'',cheerId:'',cheerLogo:'',badge:'team',theme:'black',size:sizePicker.querySelector(':checked').value},true);
+  restoreState(draft||{kind:next,name:'',team:'',cheer:'',source:'',year:'',jersey:'',portrait:'',original:'',teamPreset:'',brandPreset:'',teamCustom:'',brandCustom:'',cheerId:'',cheerLogo:'',badge:'team',theme:'team',size:sizePicker.querySelector(':checked').value},true);
   if(draft?.resumePhoto && draft.active && !draft.original){
     const row=rows.find(r=>key(r)===draft.active);
     if(row)void window.setLabelGirl(row);
@@ -188,7 +189,7 @@ function readState() {
     source: sourceField.value.trim(),
     cheer: cheerField.value.trim(),
     year: yearField.value.trim(),
-    teamPreset: team.preset,
+    teamPreset: team.preset, colorClub: team.colorClub,
     teamCustom: team.custom,
     brandPreset: brand.preset,
     brandCustom: brand.custom,
@@ -201,7 +202,7 @@ function readState() {
 function labelData(state, teamImage, brandImage) {
   const { name, team, source, cheer, year, theme, badge, cheerLogo } = state;
   return {
-    name, team, source, cheer, year, theme,
+    name, team, source, cheer, year, theme, colorClub: clubHint(state),
     kind:state.kind||((state.cheer||state.cheerLogo)?'cheer':'player'),crop:state.crop, frame:state.frame, original:state.original, jersey:state.jersey, portrait: state.portrait, logo: badge === 'cheer' ? '' : teamImage,
     cheerLogo: badge === 'team' ? '' : cheerLogo,
     brandLogo: brandImage,
@@ -237,7 +238,7 @@ function contentKey(label, size) {
 function listed(item) {
   return {
     kind:item.kind,crop:item.crop, frame:item.frame, original:item.original, jersey:item.jersey, portrait: item.portrait, name: item.name, team: item.team, source: item.source, cheer: item.cheer, year: item.year,
-    teamPreset: '', teamCustom: item.logo,
+    teamPreset: '', teamCustom: item.logo, colorClub: item.colorClub,
     brandPreset: item.brandId, brandCustom: item.brandId ? '' : item.brandLogo,
     cheerId: '', cheerLogo: item.cheerLogo,
     badge: !item.cheerLogo ? 'team' : item.logo ? 'both' : 'cheer',
@@ -262,7 +263,7 @@ function restoreState(state, switching=false) {
   yearField.value = state.year;
   for (const input of palette.querySelectorAll('input')) input.checked = input.value === state.theme;
   for (const input of sizePicker.querySelectorAll('input')) input.checked = input.value === getSize(state.size).id;
-  teamImages.restore(state.teamPreset, state.teamCustom);
+  teamImages.restore(state.teamPreset, state.teamCustom, state.colorClub);
   brandImages.restore(state.brandPreset, state.brandCustom);
   cheerChoice.restore(state);
   showSize();
@@ -288,6 +289,7 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
   const found = document.getElementById(`${key}-found`);
   const hidden = catalog.map(item => item.shared).filter(Boolean);
   let preset = '';
+  let colorClub = '';
   let waiting = '';
   let drawn = '';
   let presetRequest = 0;
@@ -309,6 +311,7 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
   // 從選單選的就直接用在標籤上，換掉原本上傳的圖。
   menu.addEventListener('change', () => {
     const value = menu.value;
+    colorClub = '';
     uploadRequest++;
     input.value = '';
     waiting = '';
@@ -473,8 +476,9 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
 
   return {
     image: () => customImage || presetImage,
-    state: () => ({ preset, custom: customImage }),
+    state: () => ({ preset, custom: customImage, colorClub }),
     select(id) {
+      colorClub = '';
       preset = id;
       showChoice();
       void choosePreset(true);
@@ -487,7 +491,8 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
       status.textContent = '';
       render();
     },
-    restore(id, custom) {
+    restore(id, custom, hint = '') {
+      colorClub = hint;
       uploadRequest++;
       input.value = '';
       waiting = '';
@@ -496,6 +501,7 @@ function setupImageChoice(key, inputId, catalog, field, defaultText, kind) {
       void choosePreset(false);
     },
     clear() {
+      colorClub = '';
       uploadRequest++;
       waiting = '';
       input.value = '';
@@ -535,7 +541,14 @@ async function imageData(file) {
 }
 
 function render() {
-  preview.innerHTML = makeLabel(currentData());
+  const data = currentData();
+  const colors = teamColors(data);
+  palette.style.setProperty('--club-accent', colors.accent);
+  palette.style.setProperty('--club-face', colors.bottom);
+  palette.style.setProperty('--club-ink', colors.ink);
+  const tone = byId('club-tone');
+  if (tone.textContent !== colors.title) tone.textContent = colors.title;
+  preview.innerHTML = makeLabel(data);
 }
 
 function showSize() {

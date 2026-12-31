@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簽名球收藏標籤產生器</title>
-  <link rel="stylesheet" href="style.css?v=1.20.0">
-  <script type="module" src="app.js?v=1.20.0"></script>
+  <link rel="stylesheet" href="style.css?v=1.21.0">
+  <script type="module" src="app.js?v=1.21.0"></script>
 </head>
 <body>
   <header class="masthead">
@@ -124,8 +124,12 @@
         </details>
         <p class="hint"><a id="team-link" target="_blank" rel="noopener noreferrer" hidden>隊徽來源</a> <a id="brand-link" target="_blank" rel="noopener noreferrer" hidden>商家圖示來源</a></p>
         <fieldset><legend>版型</legend>
-          <div class="themes">
-            <label class="option"><input type="radio" name="theme" value="black" checked><span><i class="black"></i><b data-theme="black">黑金</b></span></label>
+          <div class="themes label-themes">
+            <label class="option auto-theme">
+              <input type="radio" name="theme" value="team" checked>
+              <span><i id="club-swatch"></i><b>跟隨隊伍</b><small id="club-tone" aria-live="polite"></small></span>
+            </label>
+            <label class="option"><input type="radio" name="theme" value="black"><span><i class="black"></i><b data-theme="black">黑金</b></span></label>
             <label class="option"><input type="radio" name="theme" value="pink"><span><i class="pink"></i><b data-theme="pink">粉金</b></span></label>
             <label class="option"><input type="radio" name="theme" value="white"><span><i class="white"></i><b data-theme="white">白金</b></span></label>
           </div>

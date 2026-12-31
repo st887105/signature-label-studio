@@ -1,3 +1,4 @@
+import { teamColors } from './team-colors.js?v=1.21.0';
 const themes = {
   black: {
     top: '#29231e', bottom: '#090909', ink: '#fff3d3', name: '#fff9e8',
@@ -26,18 +27,18 @@ function nameMetrics(value){
     metrics.width+2*(metrics.actualBoundingBoxLeft||0))/100;
   return {family,gap,width:Math.max(.1,ink+extra)};
 }
-function renderName(value,y,available,cap,theme){
+function renderName(value,y,available,cap,theme,colors){
   const {family,gap,width}=nameMetrics(value);
   const size=Math.min(cap,available/width);
   const spacing=Array.from(value).length>1?gap*size:0;
-  const fill=theme==='pink'?'#5c0828':theme==='white'?'#201a15':'#fff9e7';
+  const fill=theme==='team'?colors.ink:theme==='pink'?'#5c0828':theme==='white'?'#201a15':'#fff9e7';
   return `<text class="name-glyph" x="37.5" dx="${spacing/2}" y="${y}" dominant-baseline="central" text-anchor="middle" font-size="${size}" font-weight="700" font-family="${family}" letter-spacing="${spacing}" fill="${fill}">${escapeXml(value)}</text>`;
 }
 const measure = document.createElement('canvas').getContext('2d');
 const frame = 'M5.1.48h64.8c1.35 0 1.45 1.6 2.65 2.12l1.16.51c.62.28.81.65.81 1.32v9.14c0 .67-.19 1.04-.81 1.32l-1.16.51c-1.2.52-1.3 2.12-2.65 2.12H5.1c-1.35 0-1.45-1.6-2.65-2.12l-1.16-.51c-.62-.28-.81-.65-.81-1.32V4.43c0-.67.19-1.04.81-1.32l1.16-.51C3.65 2.08 3.75.48 5.1.48Z';
 
 // 同一頁會同時放多張標籤，id 必須各自獨立，否則清單會畫出第一張的姓名與配色。
-const localIds = /(id="|href="#|url\(#)(reverse-wordmark|plaque-clip|pink-checks|label-face|label-frame|label-highlight|year-laurel)(?=[")])/g;
+const localIds = /(id="|href="#|url\(#)(reverse-wordmark|plaque-clip|pink-checks|label-face|label-frame|label-highlight|badge-edge|year-laurel)(?=[")])/g;
 let serial = 0;
 
 function escapeXml(value) {
@@ -143,6 +144,9 @@ function arcText(value, center, middle, band, sag, size, fill) {
   }).join('');
 }
 
+// 只在透明圖案的邊緣加淡陰影，保留原始圖案與人像色彩。
+const edge = theme => theme === 'team' ? ' filter="url(#badge-edge)"' : '';
+
 function renderSource(section, colors, theme) {
   const { value, start, width, logo, year, brandId } = section;
   const center = start + width / 2;
@@ -161,8 +165,8 @@ function renderSource(section, colors, theme) {
     const reverse = plate && pink;
     const inset = plate ? logoHeight * (reverse ? .08 : .04) : 0;
     const x = center - logoWidth / 2;
-    if (plate) picture = `<rect x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${logoWidth.toFixed(2)}" height="${logoHeight.toFixed(2)}" rx="${(logoHeight * (reverse ? .46 : .2)).toFixed(2)}" fill="${reverse ? '#201223' : '#ffffff'}" stroke="${reverse ? '#fff6e8' : theme === 'white' ? 'none' : '#fbd379'}" stroke-width=".35"/>`;
-    picture += `<image class="brand-badge" href="${logo}" x="${(x + inset * 1.6).toFixed(2)}" y="${(top + inset).toFixed(2)}" width="${(logoWidth - inset * 3.2).toFixed(2)}" height="${(logoHeight - inset * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${reverse ? ' filter="url(#reverse-wordmark)"' : ''}/>`;
+    if (plate) picture = `<rect x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${logoWidth.toFixed(2)}" height="${logoHeight.toFixed(2)}" rx="${(logoHeight * (reverse ? .46 : .2)).toFixed(2)}" fill="${reverse ? '#201223' : '#ffffff'}" stroke="${reverse ? '#fff6e8' : theme === 'white' || colors.accent ? 'none' : '#fbd379'}" stroke-width=".35"/>`;
+    picture += `<image class="brand-badge"${plate ? '' : edge(theme)} href="${logo}" x="${(x + inset * 1.6).toFixed(2)}" y="${(top + inset).toFixed(2)}" width="${(logoWidth - inset * 3.2).toFixed(2)}" height="${(logoHeight - inset * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${reverse ? ' filter="url(#reverse-wordmark)"' : ''}/>`;
     top += logoHeight + gap;
   }
 
@@ -175,7 +179,7 @@ function renderSource(section, colors, theme) {
     const left = center - half;
     const y = top + .95 * scale;
     const n = number => number.toFixed(2);
-    ribbon = `<path class="event-ribbon" d="M${n(left)} ${n(y)}q${n(half)} ${n(-1.9 * scale)} ${n(band)} 0l${n(-.62 * scale)} ${n(1.85 * scale)} ${n(.62 * scale)} ${n(1.93 * scale)}q${n(-half)} ${n(-1.68 * scale)} ${n(-band)} 0l${n(.62 * scale)} ${n(-1.93 * scale)}Z" fill="${pink ? '#a02465' : theme === 'white' ? '#f1e5cf' : colors.outline}" stroke="#fbd379" stroke-width=".35"/>`;
+    ribbon = `<path class="event-ribbon" d="M${n(left)} ${n(y)}q${n(half)} ${n(-1.9 * scale)} ${n(band)} 0l${n(-.62 * scale)} ${n(1.85 * scale)} ${n(.62 * scale)} ${n(1.93 * scale)}q${n(-half)} ${n(-1.68 * scale)} ${n(-band)} 0l${n(.62 * scale)} ${n(-1.93 * scale)}Z" fill="${pink ? '#a02465' : theme === 'white' ? '#f1e5cf' : colors.outline}" stroke="${colors.accent || '#fbd379'}" stroke-width=".35"/>`;
     // 緞帶上下緣的中線。
     const middle = y + 1.02 * scale;
     const sag = .895 * scale;
@@ -209,17 +213,19 @@ function renderTeam(section, colors, theme) {
   const lines = [value, cheer].filter(Boolean);
   const count = lines.length;
   const boxWidth = Math.min(secondLogo ? 21 : theme === 'pink' ? 17.1 : 16.7, width - (secondLogo ? 2 : 1.05));
-  const boxHeight = count === 2 ? 9.9 : count === 1 ? 12.15 : 14.65;
-  const y = count ? 1.5 : (18 - boxHeight) / 2;
+  const boxHeight = theme === 'team'
+    ? (count === 2 ? 8.55 : count === 1 ? 11 : 14.25)
+    : (count === 2 ? 9.9 : count === 1 ? 12.15 : 14.65);
+  const y = count ? (theme === 'team' ? 1.85 : 1.5) : (18 - boxHeight) / 2;
   const logos = [secondLogo, logo].filter(Boolean);
   const gap = logos.length > 1 ? .7 : 0;
   const logoWidth = (boxWidth - gap) / Math.max(1, logos.length);
-  const badge = logos.map((href, i) => `<image class="team-badge" href="${href}" x="${center - boxWidth / 2 + i * (logoWidth + gap)}" y="${y}" width="${logoWidth}" height="${boxHeight}" preserveAspectRatio="xMidYMid meet"/>`).join('');
+  const badge = logos.map((href, i) => `<image class="team-badge"${edge(theme)} href="${href}" x="${center - boxWidth / 2 + i * (logoWidth + gap)}" y="${y}" width="${logoWidth}" height="${boxHeight}" preserveAspectRatio="xMidYMid meet"/>`).join('');
   const outline = theme === 'pink' ? '#fff9ec' : 'none';
   const text = lines.map((line, i) => {
     // 隊名與應援團名各佔一行，間距需容納粉金版的白色描邊。
-    const baseline = logo ? (count === 2 ? 11.95 + i * 2.65 : 14.65) : (count === 2 ? 6.1 + i * 5.6 : 8.9);
-    const size = logo ? (count === 2 ? (i === 1 ? 2.1 : 2.9) : 3.34) : (i === 0 ? 5.2 : 4.2);
+    const baseline = logo ? (count === 2 ? 11.95 + i * 2.65 : theme === 'team' ? 14.35 : 14.65) : (count === 2 ? 6.1 + i * 5.6 : 8.9);
+    const size = logo ? (count === 2 ? (i === 1 ? 2.1 : 2.9) : theme === 'team' ? 2.98 : 3.34) : (i === 0 ? 5.2 : 4.2);
     return textLine(line, center, baseline, width - (count===2 && i===1 ? 2.55 : 1.8), size, colors.ink, { outline, stroke: .46, italic: i === 1 });
   }).join('');
   return badge + text;
@@ -248,16 +254,18 @@ function renderSection(section, colors, theme) {
   const { type, value, start, width } = section;
   if (type === 'source') return renderSource(section, colors, theme);
   if (type === 'team') return renderTeam(section, colors, theme);
-  if (type === 'photo') return `<image class="portrait" href="${value}" x="${start}" y="1.5" width="${width}" height="15" preserveAspectRatio="${section.head ? "xMidYMid" : "xMidYMax"} meet"/>`;
+  if (type === 'photo') return `<image class="portrait"${edge(theme)} href="${value}" x="${start}" y="${theme === 'team' ? 1.94 : 1.5}" width="${width}" height="${theme === 'team' ? 14.12 : 15}" preserveAspectRatio="${section.head ? "xMidYMid" : "xMidYMax"} meet"/>`;
   const available = section.available ?? (width - (theme === 'pink' ? 3.15 : 3.9));
-  const numberSize = Math.min(2.65, available * .62 / nameMetrics(value).width);
+  // 隊色版的背號獨立縮放，避免長姓名把背號一併縮小。
+  const numberSize = theme === 'team' ? 2.65 : Math.min(2.65, available * .62 / nameMetrics(value).width);
   const caption = section.number ? textLine(section.number,37.5,13.55,available,numberSize,colors.ink,{family:latinNameFont,italic:true}) : '';
   if (!value) return textLine(section.number,37.5,9,available,3,colors.ink);
-  return caption + renderName(value,section.number ? 6.85 : 8.95,available,section.number ? 7.65 : nameSize(value,theme==='pink'),theme);
+  return caption + renderName(value,section.number ? 6.85 : 8.95,available,section.number ? 7.65 : nameSize(value,theme==='pink'),theme,colors);
 }
 
 export function makeLabel(data) {
-  const colors = themes[data.theme];
+  const auto = data.theme === 'team';
+  const colors = auto ? teamColors(data) : themes[data.theme];
   const parts = sections(data);
   const source = parts.find(s=>s.type==='source');
   const team = parts.find(s=>s.type==='team');
@@ -294,6 +302,9 @@ export function makeLabel(data) {
   const id = ++serial;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="75mm" height="18mm" viewBox="0 0 75 18" role="img" aria-label="簽名球收藏標籤預覽" xml:lang="zh-Hant-TW">
 <defs>
+  ${auto ? `<filter id="badge-edge" color-interpolation-filters="sRGB" x="-12%" y="-12%" width="124%" height="124%">
+    <feDropShadow dx="0" dy=".06" stdDeviation=".13" flood-color="${colors.ink}" flood-opacity=".54"/>
+  </filter>` : ''}
   <filter id="reverse-wordmark" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -.5 -.9 -.2 1.46 0"/>
   </filter>
@@ -303,12 +314,12 @@ export function makeLabel(data) {
   <linearGradient id="label-frame" x2="17%" y2="100%"><stop stop-color="#8c4b12"/><stop offset=".16" stop-color="#ffd76c"/><stop offset=".27" stop-color="#fff4ba"/><stop offset=".40" stop-color="#c68b27"/><stop offset=".57" stop-color="#76400d"/><stop offset=".72" stop-color="#f7ba43"/><stop offset=".9" stop-color="#fff1ad"/><stop offset="1" stop-color="#ac6518"/></linearGradient>
   <linearGradient id="label-highlight" gradientUnits="userSpaceOnUse" x1="0" x2="22"><stop stop-color="#ffefaf" stop-opacity="0"/><stop offset=".5" stop-color="#fff9db"/><stop offset="1" stop-color="#ffefaf" stop-opacity="0"/></linearGradient>
 </defs>
-<path d="${frame}" fill="url(#label-face)" stroke="#784517" stroke-width=".86"/>
+<path d="${frame}" fill="url(#label-face)" stroke="${auto ? colors.inner : '#784517'}" stroke-width=".86"/>
 ${pinkDecor}
-<path d="${frame}" fill="none" stroke="url(#label-frame)" stroke-width=".74"/>
-<path d="${frame}" transform="translate(1.2 1.02) scale(.968 .887)" fill="none" stroke="#e7b744" stroke-width=".28"/>
-<path d="M0 .75h22" transform="translate(11 0)" stroke="url(#label-highlight)" stroke-width=".28"/>
-<path d="M0 17.25h22" transform="translate(38 0)" stroke="url(#label-highlight)" stroke-width=".28"/>
+<path d="${frame}" fill="none" stroke="${auto ? colors.accent : 'url(#label-frame)'}" stroke-width=".74"/>
+<path d="${frame}" transform="translate(1.2 1.02) scale(.968 .887)" fill="none" stroke="${auto ? colors.inner : '#e7b744'}" stroke-width=".28"/>
+${auto ? '' : `<path d="M0 .75h22" transform="translate(11 0)" stroke="url(#label-highlight)" stroke-width=".28"/>
+<path d="M0 17.25h22" transform="translate(38 0)" stroke="url(#label-highlight)" stroke-width=".28"/>`}
 ${heart}
 ${rules}
 <g font-family="${font}">${layout.map(section => renderSection(section, colors, data.theme)).join('')}</g>
