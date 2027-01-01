@@ -202,3 +202,6 @@ dialog .cheer-actions { margin-top:18px; }
 #club-swatch { background:var(--club-accent); border:1px solid #0002; }
 .auto-theme input:checked + span { background:var(--club-face); color:var(--club-ink); border-color:var(--club-ink); }
 .auto-theme input:checked + span small { color:inherit; }
+.stadium-theme i { background:linear-gradient(110deg,#ff8916 48%,#191513 49%); border-color:#be5a13; }
+.stadium-theme input:checked + span { color:#fff; background:#1b1715; border-color:#f87912; }
+.stadium-theme input:checked + span small { color:#ffd498; }

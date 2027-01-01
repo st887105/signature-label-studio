@@ -1,6 +1,6 @@
 import { clubHint } from './team-colors.js?v=1.21.0';
 import { makeWord } from './word.js?v=1.7.0';
-import { makeLabel } from './label.js?v=1.21.0';
+import { makeLabel } from './label.js?v=1.22.0';
 import { setupBackups } from './backups.js?v=1.12.0';
 import { arrange, countSizes, grid, PAPER, sizeName } from './layout.js?v=1.12.0';
 import { getSize, sizes } from './sizes.js?v=1.7.0';
@@ -59,7 +59,7 @@ function summary({pages,misfits}){
 }
 // 清單一張一行。改文字、版型或尺寸時只更新那一行，正在輸入的欄位、捲動位置和游標都不會被打斷。
 const opened=new WeakSet(),rows=new Map();
-const THEMES=[['team','跟隨隊伍'],['black','黑金'],['pink','粉金'],['white','白金']];
+const THEMES=[['team','跟隨隊伍'],['stadium','橘黑球場'],['black','黑金'],['pink','粉金'],['white','白金']];
 const FIELDS=[['name','姓名',24],['jersey','背號',8],['team','隊伍',24],['cheer','應援團名',24],['source','來源／活動',32],['year','年份',4]];
 function rowButton(label,name,cb){
   const b=btn(label,cb);b.dataset.act=name;b.title=name;b.setAttribute('aria-label',name);return b;

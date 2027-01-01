@@ -273,6 +273,7 @@ export function makeLabel(data) {
   const name = parts.find(s=>s.type==='name') || (number ? {type:'name',value:''} : null);
   const photo = /^data:image[/](webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(data.portrait||'')
     ? {type:'photo',value:data.portrait,head:data.frame==="head"} : null;
+  if (data.theme === "stadium") return stadiumLabel({source,team,name,photo,number});
   const layout = [source,name,photo,team].filter(Boolean);
   if (name) {
     // Equal margins keep the name centred even when one side is empty.
@@ -323,6 +324,65 @@ ${auto ? '' : `<path d="M0 .75h22" transform="translate(11 0)" stroke="url(#labe
 ${heart}
 ${rules}
 <g font-family="${font}">${layout.map(section => renderSection(section, colors, data.theme)).join('')}</g>
+</svg>`.replace(localIds, `$1$2-${id}`);
+}
+
+// 各欄以 mm 配置，只替有內容的欄位留位置。斜邊上下各偏移 1.85 mm。
+function stadiumLabel({source, team, name, photo, number}) {
+  const id = ++serial;
+  const colors = {ink:'#201916', accent:'#f88620', outline:'#a83e08'};
+  const hasTitle = !!(name?.value || number);
+  const leftWidth = source ? (photo ? 14 : 17) : 0;
+  const portraitWidth = photo ? (source ? 11 : 15) : 0;
+  const rightWidth = team ? (team.secondLogo ? 17 : 14) : 0;
+  const left = 1 + leftWidth + portraitWidth;
+  const right = 74 - rightWidth;
+  const spare = hasTitle ? Math.max(0, right-left-50) / 2 : 0;
+  const start = left + spare + 1.65;
+  const end = right - spare - 1.65;
+  const width = end-start;
+  const split = start + (number ? (name?.value ? Math.min(15.4,width*.34) : width) : 0);
+  const panel = (x,to,fill) =>
+    `<path d="M${x+1.85} 2.18H${to+1.85}l-3.7 13.42H${x-1.85}Z" fill="${fill}"/>`;
+  let title = '';
+  if (number) {
+    const mid = (start + split)/2;
+    const numeral = textLine(number,mid,8.79,split-start-2.25,10.95,'#fff',
+      {family:latinNameFont,italic:true,outline:'#fff',stroke:.13});
+    title += panel(start,split+.04,'url(#label-highlight)') +
+      `<g transform="translate(.13 .21)" opacity=".68">${numeral.replaceAll('#fff','#712806')}</g>${numeral}`;
+  }
+  if (name?.value) {
+    const center = (split+end)/2;
+    const glyph = renderName(name.value,8.76,end-split-3.65,9.55,'team',{ink:'#fff'});
+    title += panel(split,end,'#171311') +
+      `<g transform="translate(${center-37.5} 0)">${glyph}</g>`;
+  }
+  const alone = !hasTitle && [source, team, photo].filter(Boolean).length===1;
+  const brand = source ? renderSource({...source,start:alone?18:1,width:alone?39:leftWidth},colors,'stadium') : '';
+  const badge = team ? renderTeam({...team,start:alone?24:right,width:alone?27:rightWidth},colors,'team') : '';
+  const player = photo ? `<image class="portrait" href="${photo.value}" x="${alone?28:1+leftWidth}" y=".48" width="${alone?19:portraitWidth+.7}" height="15.92" preserveAspectRatio="${photo.head?'xMidYMid':'xMidYMax'} meet"/>` : '';
+  const truss = Array.from({length:23},(_,i)=>{
+    const x = 8 + i*3.45;
+    const y = 1.1 + .0047*(x-49)**2;
+    return `M${x} ${y}l1.72 1.94 1.73 -1.94m-3.45 0v2.25`;
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="75mm" height="18mm" viewBox="0 0 75 18" role="img" aria-label="橘黑球場標籤預覽" xml:lang="zh-Hant-TW">
+<defs>
+  <linearGradient id="label-face" x2="0" y2="1"><stop stop-color="#fffbf1"/><stop offset="1" stop-color="#fbe4c4"/></linearGradient>
+  <linearGradient id="label-highlight" x2=".18" y2="1"><stop stop-color="#ffa627"/><stop offset=".56" stop-color="#ff7810"/><stop offset="1" stop-color="#de4905"/></linearGradient>
+  <filter id="badge-edge" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy=".07" stdDeviation=".12" flood-color="#582106" flood-opacity=".38"/></filter>
+</defs>
+<rect width="75" height="18" fill="url(#label-face)"/>
+<g stroke="#cd7025" stroke-width=".135" fill="none" opacity=".24">
+  <path d="${truss}M8 9Q49 -6.8 90 9M8 11.15Q49 -4.65 90 11.15M1 10Q35 17 75 9M1 10.6Q35 17.6 75 9.6M1 11.4Q35 18.4 75 10.4"/>
+</g>
+<path d="M0 0h7L2 16.4H0ZM8 0h.85L3.8 16.4H3Z" fill="#ec8521" opacity=".15"/>
+<path d="M0 16.4H75V18H0Z" fill="#ff7612"/>
+<path d="M0 16.4H75v.53H0Z" fill="#171311"/>
+<path d="M31 17.05l2-1h29l-2 1Z" fill="#ffcf56"/>
+<g font-family="${font}" transform="translate(0 .15) scale(1 .91)">${brand}${badge}</g>
+${title}${player}
 </svg>`.replace(localIds, `$1$2-${id}`);
 }
 

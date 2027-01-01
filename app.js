@@ -1,11 +1,11 @@
 import { clubHint, teamColors } from './team-colors.js?v=1.21.0';
 import { profile,framed } from './framing.js?v=1.18.0';
-import { setupBatch, toItem } from './batch.js?v=1.21.0';
+import { setupBatch, toItem } from './batch.js?v=1.22.0';
 import { setupCheer } from './cheer.js?v=1.12.0';
 import { GAS_URL } from './config.js?v=1.9.1';
 import { makePdf, makePng } from './exports.js?v=1.7.0';
 import { setupHistory } from './history.js?v=1.12.0';
-import { makeLabel } from './label.js?v=1.21.0';
+import { makeLabel } from './label.js?v=1.22.0';
 import { setupPictures } from './pictures.js?v=1.12.0';
 import { describe, getSize, pixelSvg, pixels, sizes, sizeSvg } from './sizes.js?v=1.7.0';
 import { removeBackground } from './portrait.js?v=1.17.0';
@@ -15,6 +15,8 @@ const fields = ['name', 'team', 'source', 'cheer', 'year'].map(id => document.ge
 const preview = document.getElementById('preview');
 const status = document.getElementById('status');
 const palette = document.querySelector('.themes');
+const initialTheme = new URLSearchParams(location.search).get('theme') === 'stadium' ? 'stadium' : 'team';
+if (initialTheme === 'stadium') palette.querySelector('[value=stadium]').checked = true;
 const sizePicker = document.querySelector('.sizes');
 for (const { id, label, width, height } of sizes) {
   const option = document.createElement('label');
@@ -48,7 +50,7 @@ function switchKind(next){
   if(next===kind)return;
   drafts.set(kind,readState());
   const draft=drafts.get(next);
-  restoreState(draft||{kind:next,name:'',team:'',cheer:'',source:'',year:'',jersey:'',portrait:'',original:'',teamPreset:'',brandPreset:'',teamCustom:'',brandCustom:'',cheerId:'',cheerLogo:'',badge:'team',theme:'team',size:sizePicker.querySelector(':checked').value},true);
+  restoreState(draft||{kind:next,name:'',team:'',cheer:'',source:'',year:'',jersey:'',portrait:'',original:'',teamPreset:'',brandPreset:'',teamCustom:'',brandCustom:'',cheerId:'',cheerLogo:'',badge:'team',theme:initialTheme,size:sizePicker.querySelector(':checked').value},true);
   if(draft?.resumePhoto && draft.active && !draft.original){
     const row=rows.find(r=>key(r)===draft.active);
     if(row)void window.setLabelGirl(row);
